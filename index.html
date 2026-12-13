@@ -1,59 +1,183 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Copytrader paper</title>
-<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Copytrader · paper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1416);--ink:light-dark(#14161a,#e6eef0);--mut:light-dark(#5b6470,#93a3a8);--rule:light-dark(#e3e6ea,#22312f);--teal:light-dark(#0b5d63,#4fb7bd);--neg:light-dark(#b42318,#f07a6e);--soft:light-dark(#eef5f5,#132124)}
+:root{--bg:#0a0e13;--panel:#111821;--panel2:#16202b;--line:#223040;--ink:#e8eef4;--mut:#7f8fa1;--up:#3ddc97;--dn:#ff6161;--amb:#ffb547;
+--w0:#36c2b4;--w1:#9b8cff;--w2:#ffb547}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
-main{max-width:760px;margin:0 auto;padding:22px 16px 40px}
-h1{font:400 40px/1.05 "Libre Caslon Text",Georgia,serif;margin:4px 0}
-h2{font-size:17px;margin:28px 0 8px}
-.mut{color:var(--mut);font-size:14px}.up{color:var(--teal)}.dn{color:var(--neg)}
-.chart{width:100%;height:200px;display:block;margin-top:12px}.chart text{font:12px Inter,sans-serif;fill:var(--mut)}
-.ws{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.w{background:var(--soft);padding:10px;border-radius:6px;font-size:14px}.w b{display:block;font-size:18px}
-@media(max-width:520px){.ws{grid-template-columns:1fr}}
-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
-td,th{padding:6px 4px;border-bottom:1px solid var(--rule);text-align:right}td:first-child,th:first-child{text-align:left}
-th{color:var(--mut);font-weight:600;font-size:12px}
-.scroll{overflow-x:auto}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Archivo,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+.num{font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+main{max-width:1100px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) 16px 40px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.2px}
+.brand i{width:10px;height:10px;border-radius:50%;background:var(--up);box-shadow:0 0 0 4px rgba(61,220,151,.18);animation:pulse 2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px rgba(61,220,151,.05)}}
+.pill{font-size:12px;padding:5px 10px;border-radius:99px;background:var(--panel2);color:var(--mut);border:1px solid var(--line)}
+.hero{position:relative;margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px 20px 8px;overflow:hidden}
+.hero .lbl{color:var(--mut);font-size:13px}
+.big{font-size:clamp(42px,9vw,76px);font-weight:600;line-height:1;margin:6px 0 8px;letter-spacing:-1px}
+.chg{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:15px}
+.badge{padding:4px 10px;border-radius:8px;font-weight:600}
+.badge.up{background:rgba(61,220,151,.14);color:var(--up)}.badge.dn{background:rgba(255,97,97,.14);color:var(--dn)}
+#main{width:100%;height:260px;display:block;margin-top:8px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--mut);padding:4px 2px 10px}
+.legend b{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.kpi span{color:var(--mut);font-size:12px;display:block}.kpi b{font-size:22px;font-weight:600;display:block;margin-top:4px}
+.kpi small{color:var(--mut);font-size:12px}
+@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+h2{font-size:15px;font-weight:600;color:var(--mut);margin:28px 2px 10px;text-transform:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px}
+@media(max-width:760px){.two{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+#donut{width:100%;max-width:240px;display:block;margin:0 auto}
+.dl{display:grid;gap:8px;margin-top:12px;font-size:13px}
+.dl div{display:flex;justify-content:space-between;gap:8px}.dl i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px}
+.wallets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:760px){.wallets{grid-template-columns:1fr}}
+.wc{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;border-top:3px solid var(--c)}
+.wc .hd{display:flex;justify-content:space-between;align-items:center}
+.wc .nm{font-weight:800;font-size:16px}.wc a{color:inherit;text-decoration:none}
+.st{font-size:11px;padding:3px 8px;border-radius:99px;font-weight:600}
+.st.ok{background:rgba(61,220,151,.14);color:var(--up)}.st.wait{background:rgba(255,181,71,.14);color:var(--amb)}.st.off{background:rgba(255,97,97,.14);color:var(--dn)}
+.wc .eq{font-size:26px;font-weight:600;margin-top:8px}
+.wc svg{width:100%;height:54px;display:block;margin:6px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{font-size:12px;padding:4px 8px;border-radius:8px;background:var(--panel2);border:1px solid var(--line)}
+.chip.l{border-color:rgba(61,220,151,.4)}.chip.s{border-color:rgba(255,97,97,.4)}
+.meta{display:flex;justify-content:space-between;color:var(--mut);font-size:12px;margin-top:10px}
+.prog{height:10px;background:var(--panel2);border-radius:99px;overflow:hidden;margin:10px 0 6px}
+.prog i{display:block;height:100%;background:linear-gradient(90deg,var(--w0),var(--up));border-radius:99px}
+.marks{display:flex;justify-content:space-between;font-size:12px;color:var(--mut)}
+.feed{display:grid;gap:0}
+.op{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.op:last-child{border:0}
+.ico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-weight:800;font-size:15px}
+.ico.b{background:rgba(61,220,151,.14);color:var(--up)}.ico.v{background:rgba(255,97,97,.14);color:var(--dn)}
+.op small{color:var(--mut);display:block;font-size:12px}
+.empty{color:var(--mut);font-size:14px;padding:14px 0;text-align:center}
+.foot{color:var(--mut);font-size:12px;margin-top:26px;line-height:1.6}
+svg text{font-family:"IBM Plex Mono",monospace;font-size:11px;fill:var(--mut)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body><main>
-<p class="mut">Copytrader en paper · proporcional ×3 · 3 wallets</p>
-<h1 id="eq">—</h1>
-<p id="chg" class="mut">Cargando…</p>
-<svg class="chart" id="c" role="img" aria-label="Curva del capital"></svg>
-<h2>Por wallet</h2><div class="ws" id="ws"></div>
-<h2>Posiciones abiertas</h2><div class="scroll"><table id="pos"></table></div>
-<h2>Últimas operaciones</h2><div class="scroll"><table id="ops"></table></div>
-<p class="mut" id="upd" style="margin-top:20px"></p>
+
+<div class="top">
+  <div class="brand"><i></i>Copytrader · paper</div>
+  <div class="pill" id="upd">Cargando…</div>
+</div>
+
+<section class="hero">
+  <div class="lbl">Capital en paper</div>
+  <div class="big num" id="eq">—</div>
+  <div class="chg"><span class="badge num" id="chgB">—</span><span class="num" id="chgU" style="color:var(--mut)"></span><span id="since" style="color:var(--mut);font-size:13px"></span></div>
+  <svg id="main" role="img" aria-label="Curva del capital"></svg>
+  <div class="legend"><span><b style="background:var(--up)"></b>Tu cartera</span><span><b style="background:#506070"></b>Ritmo de la simulación (+204 %/año)</span><span><b style="background:#2a3a4a;height:1px"></b>Capital inicial</span></div>
+</section>
+
+<div class="grid">
+  <div class="kpi"><span>Operaciones copiadas</span><b class="num" id="k1">0</b><small id="k1s"></small></div>
+  <div class="kpi"><span>Peor caída</span><b class="num" id="k2">0 %</b><small>desde el máximo</small></div>
+  <div class="kpi"><span>Invertido ahora</span><b class="num" id="k3">0 $</b><small id="k3s">en posiciones abiertas</small></div>
+  <div class="kpi"><span>Comisiones + funding</span><b class="num" id="k4">0 $</b><small>coste de copiar</small></div>
+</div>
+
+<h2>Camino a la revisión de 3 meses</h2>
+<div class="panel">
+  <div style="display:flex;justify-content:space-between;font-size:14px"><span id="dleft">—</span><span class="num" id="dpct" style="color:var(--mut)"></span></div>
+  <div class="prog"><i id="pbar" style="width:0%"></i></div>
+  <div class="marks"><span>Inicio</span><span>1 mes: ¿funciona bien?</span><span>3 meses: decidir</span></div>
+</div>
+
+<h2>Reparto del dinero</h2>
+<div class="two">
+  <div class="panel"><svg id="donut" viewBox="0 0 200 200" role="img" aria-label="Reparto por wallet"></svg><div class="dl" id="dl"></div></div>
+  <div class="wallets" id="ws"></div>
+</div>
+
+<h2>Actividad</h2>
+<div class="panel feed" id="ops"></div>
+
+<p class="foot">Paper: dinero simulado, nada real. Copia a 0x5661, 0xaf6f y 0x58ca en proporcional ×3, sin stop de precio, y deja de copiar una wallet si su trader cae un 30 %. Solo copia las posiciones que abran desde el inicio. El bot pasa cada ~10 minutos en GitHub y esta página se recarga sola. No es asesoramiento financiero.</p>
+</main>
 <script>{
+const C=["var(--w0)","var(--w1)","var(--w2)"],HEX=["#36c2b4","#9b8cff","#ffb547"];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const eur=v=>Number(v).toLocaleString("es-ES",{maximumFractionDigits:2})+" $";
+const usd=(v,d=2)=>Number(v).toLocaleString("es-ES",{minimumFractionDigits:d,maximumFractionDigits:d})+" $";
 const pc=v=>(v>=0?"+":"")+(v*100).toFixed(2).replace(".",",")+" %";
-const fd=ms=>new Date(ms).toLocaleString("es-ES",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+const fdt=ms=>new Date(ms).toLocaleString("es-ES",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+const ago=ms=>{const m=Math.round((Date.now()-ms)/60000);return m<1?"ahora":m<60?`hace ${m} min`:m<1440?`hace ${Math.round(m/60)} h`:`hace ${Math.round(m/1440)} d`};
+const DIA=864e5,RITMO=Math.log(3.04)/365;
 let D=null;
-function chart(){if(!D)return;const svg=document.getElementById("c"),W=svg.clientWidth||320,H=200,L=50,R=8,T=10,B=22,h=D.historial;
- if(h.length<2){svg.innerHTML=`<text x="10" y="40">La curva aparece tras unas pasadas</text>`;return}
- const ts=h.map(r=>r[0]),vs=h.map(r=>r[1]),t0=ts[0],t1=ts.at(-1),lo=Math.min(...vs,D.capital)*0.995,hi=Math.max(...vs,D.capital)*1.005;
- const x=t=>L+(t-t0)/((t1-t0)||1)*(W-L-R),y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
- svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
- svg.innerHTML=`<line x1="${L}" x2="${W-R}" y1="${y(D.capital)}" y2="${y(D.capital)}" stroke="var(--rule)" stroke-dasharray="4 4"/><text x="${L-6}" y="${y(D.capital)+4}" text-anchor="end">${D.capital}</text>
- <path d="${h.map((r,i)=>(i?"L":"M")+x(r[0]).toFixed(1)+","+y(r[1]).toFixed(1)).join("")}" fill="none" stroke="${vs.at(-1)>=D.capital?"var(--teal)":"var(--neg)"}" stroke-width="2"/>
- <text x="${L}" y="${H-5}">${fd(t0)}</text><text x="${W-R}" y="${H-5}" text-anchor="end">${fd(t1)}</text>`}
+function area(svg,pts,col,{base,ref,axis}){
+  const W=svg.clientWidth||320,H=svg.clientHeight||200,L=axis?54:2,R=axis?10:2,T=8,B=axis?22:4;
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+  if(pts.length<2){svg.innerHTML=axis?`<text x="${W/2}" y="${H/2}" text-anchor="middle">La curva aparece tras unas pasadas</text>`:"";return}
+  const t0=pts[0][0],t1=pts.at(-1)[0],vs=pts.map(p=>p[1]).concat(ref?ref.map(p=>p[1]):[],[base]);
+  let lo=Math.min(...vs),hi=Math.max(...vs);const pad=(hi-lo)*0.15||base*0.004;lo-=pad;hi+=pad;
+  const x=t=>L+(t-t0)/((t1-t0)||1)*(W-L-R),y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+  const line=p=>p.map((q,i)=>(i?"L":"M")+x(q[0]).toFixed(1)+","+y(q[1]).toFixed(1)).join("");
+  const id="g"+Math.random().toString(36).slice(2,7);
+  let g=`<defs><linearGradient id="${id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".35"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>`;
+  g+=`<line x1="${L}" x2="${W-R}" y1="${y(base)}" y2="${y(base)}" stroke="#2a3a4a" stroke-dasharray="3 4"/>`;
+  if(axis){g+=`<text x="${L-8}" y="${y(base)+4}" text-anchor="end">${Math.round(base)}</text>`;
+    for(const v of [hi-pad,lo+pad])if(Math.abs(y(v)-y(base))>16)g+=`<text x="${L-8}" y="${y(v)+4}" text-anchor="end">${Math.round(v)}</text>`;
+    g+=`<text x="${L}" y="${H-5}">${esc(fdt(t0))}</text><text x="${W-R}" y="${H-5}" text-anchor="end">${esc(fdt(t1))}</text>`}
+  if(ref)g+=`<path d="${line(ref)}" fill="none" stroke="#506070" stroke-width="1.5" stroke-dasharray="5 5"/>`;
+  g+=`<path d="${line(pts)}L${x(t1)},${H-B}L${x(t0)},${H-B}Z" fill="url(#${id})"/><path d="${line(pts)}" fill="none" stroke="${col}" stroke-width="${axis?2.4:1.8}" stroke-linejoin="round"/>`;
+  const lp=pts.at(-1);g+=`<circle cx="${x(lp[0])}" cy="${y(lp[1])}" r="${axis?5:3}" fill="${col}"/>`;
+  if(axis)g+=`<circle cx="${x(lp[0])}" cy="${y(lp[1])}" r="10" fill="${col}" opacity=".18"/>`;
+  svg.innerHTML=g;
+}
+function donut(vals){
+  const svg=document.getElementById("donut"),tot=vals.reduce((a,b)=>a+b,0)||1;let a=-Math.PI/2,g="";
+  vals.forEach((v,i)=>{const da=v/tot*Math.PI*2,a2=a+da-0.03,r=78,cx=100,cy=100,large=da>Math.PI?1:0;
+    g+=`<path d="M${cx+r*Math.cos(a)},${cy+r*Math.sin(a)} A${r},${r} 0 ${large} 1 ${cx+r*Math.cos(a2)},${cy+r*Math.sin(a2)}" fill="none" stroke="${HEX[i]}" stroke-width="22" stroke-linecap="round"/>`;a+=da});
+  g+=`<text x="100" y="96" text-anchor="middle" style="font-size:12px">total</text><text x="100" y="118" text-anchor="middle" style="font-size:18px;fill:#e8eef4">${Math.round(tot).toLocaleString("es-ES")} $</text>`;
+  svg.innerHTML=g;
+}
+function draw(){if(!D)return;
+  const h=D.historial,pts=h.map(r=>[r[0],r[1]]);
+  const ref=pts.length>1?[[pts[0][0],D.capital],[pts.at(-1)[0],D.capital*Math.exp(RITMO*(pts.at(-1)[0]-D.inicio)/DIA)]]:null;
+  area(document.getElementById("main"),pts,D.equity>=D.capital?"#3ddc97":"#ff6161",{base:D.capital,ref,axis:true});
+  D.wallets.forEach((w,i)=>{const s=document.getElementById("sp"+i);if(s)area(s,h.map(r=>[r[0],r[2+i]]),HEX[i],{base:w.cap0})});
+}
 async function load(){try{
- const r=await fetch("data.json?"+Date.now());D=await r.json();
- const ch=D.equity/D.capital-1;
- document.getElementById("eq").textContent=eur(D.equity);
- document.getElementById("chg").innerHTML=`<span class="${ch>=0?"up":"dn"}">${pc(ch)}</span> desde ${esc(fd(D.inicio))} · empezó con ${eur(D.capital)}`;
- document.getElementById("ws").innerHTML=D.wallets.map(w=>{const c=w.equity/w.cap0-1;return `<div class="w">${esc(w.nombre)}<b class="${c>=0?"up":"dn"}">${eur(w.equity)}</b>${pc(c)} · ${w.ops} órdenes${w.parado?`<br><span class="dn">Parada: ${esc(w.motivo)}</span>`:""}${w.ignorando.length?`<br><span class="mut">Esperando a que cierre: ${esc(w.ignorando.join(", "))}</span>`:""}</div>`}).join("");
- const ps=D.wallets.flatMap(w=>w.posiciones.map(p=>({...p,w:w.nombre})));
- document.getElementById("pos").innerHTML=ps.length?"<tr><th>Moneda</th><th>Wallet</th><th>Lado</th><th>Tamaño</th><th>Resultado</th></tr>"+ps.map(p=>`<tr><td>${esc(p.coin)}</td><td>${esc(p.w)}</td><td>${p.tam>0?"Long":"Short"}</td><td>${eur(p.nocional)}</td><td class="${p.pnl>=0?"up":"dn"}">${eur(p.pnl)}</td></tr>`).join(""):"<tr><td class='mut'>Sin posiciones abiertas ahora mismo</td></tr>";
- document.getElementById("ops").innerHTML=D.operaciones.length?"<tr><th>Cuándo</th><th>Wallet</th><th>Moneda</th><th>Lado</th><th>Importe</th></tr>"+D.operaciones.map(o=>`<tr><td>${esc(fd(o.t))}</td><td>${esc(o.wallet)}</td><td>${esc(o.coin)}</td><td>${esc(o.lado)}</td><td>${eur(o.nocional)}</td></tr>`).join(""):"<tr><td class='mut'>Todavía no ha copiado ninguna operación</td></tr>";
- document.getElementById("upd").textContent="Última pasada: "+fd(Date.parse(D.actualizado))+". El bot pasa cada 10 minutos aprox. La página se recarga sola.";
- chart();
-}catch(e){document.getElementById("chg").textContent="Aún no hay datos: espera a la primera pasada del bot."}}
-const ro=new ResizeObserver(chart);ro.observe(document.querySelector("main"));
+  const r=await fetch("data.json?"+Date.now(),{cache:"no-store"});D=await r.json();
+  const ch=D.equity/D.capital-1,h=D.historial;
+  document.getElementById("eq").textContent=usd(D.equity);
+  const b=document.getElementById("chgB");b.textContent=pc(ch);b.className="badge num "+(ch>=0?"up":"dn");
+  document.getElementById("chgU").textContent=(D.equity-D.capital>=0?"+":"")+usd(D.equity-D.capital);
+  document.getElementById("since").textContent="desde el "+fdt(D.inicio);
+  const upd=Date.parse(D.actualizado);document.getElementById("upd").textContent="Última pasada "+ago(upd);
+  let pk=D.capital,dd=0;for(const r of h){pk=Math.max(pk,r[1]);dd=Math.max(dd,(pk-r[1])/pk)}
+  const ops=D.wallets.reduce((a,w)=>a+w.ops,0),sal=D.wallets.reduce((a,w)=>a+w.saltadas,0);
+  const inv=D.wallets.reduce((a,w)=>a+w.posiciones.reduce((s,p)=>s+p.nocional,0),0);
+  const cost=D.wallets.reduce((a,w)=>a+w.comisiones-w.funding,0);
+  document.getElementById("k1").textContent=ops;document.getElementById("k1s").textContent=sal?`${sal} saltadas por pequeñas`:"ninguna saltada";
+  document.getElementById("k2").textContent=(dd?"−":"")+(dd*100).toFixed(1).replace(".",",")+" %";
+  document.getElementById("k3").textContent=usd(inv,0);document.getElementById("k3s").textContent=`${(inv/Math.max(D.equity,1)*100).toFixed(0)} % del capital`;
+  document.getElementById("k4").textContent=usd(cost);
+  const dias=(Date.now()-D.inicio)/DIA,p=Math.min(dias/90,1);
+  document.getElementById("pbar").style.width=(p*100).toFixed(1)+"%";
+  document.getElementById("dleft").textContent=dias<90?`Día ${Math.floor(dias)+1} de 90 · faltan ${Math.ceil(90-dias)} días`:"¡Ya puedes decidir!";
+  document.getElementById("dpct").textContent=(p*100).toFixed(0)+" %";
+  const eqs=D.wallets.map(w=>Math.max(w.equity,0));donut(eqs);
+  document.getElementById("dl").innerHTML=D.wallets.map((w,i)=>{const c=w.equity/w.cap0-1;return `<div><span><i style="background:${HEX[i]}"></i>${esc(w.nombre)}</span><span class="num" style="color:${c>=0?"var(--up)":"var(--dn)"}">${pc(c)}</span></div>`}).join("");
+  document.getElementById("ws").innerHTML=D.wallets.map((w,i)=>{
+    const c=w.equity/w.cap0-1,st=w.parado?["off","Parada"]:w.posiciones.length?["ok","Copiando"]:w.ignorando.length?["wait","Esperando"]:["wait","Atenta"];
+    const chips=w.posiciones.map(p=>`<span class="chip ${p.tam>0?"l":"s"}">${esc(p.coin)} ${p.tam>0?"▲":"▼"} <span class="num" style="color:${p.pnl>=0?"var(--up)":"var(--dn)"}">${p.pnl>=0?"+":""}${usd(p.pnl)}</span></span>`).join("")
+      ||(w.ignorando.length?`<span class="chip" style="color:var(--mut)">Esperando que cierre ${esc(w.ignorando.join(", "))}</span>`:`<span class="chip" style="color:var(--mut)">Sin posiciones</span>`);
+    return `<div class="wc" style="--c:${HEX[i]}"><div class="hd"><a class="nm" href="https://app.hyperliquid.xyz/explorer/address/${esc(w.addr)}" target="_blank" rel="noopener">${esc(w.nombre)}</a><span class="st ${st[0]}">${st[1]}</span></div>
+      <div class="eq num">${usd(w.equity)}</div><div class="num" style="color:${c>=0?"var(--up)":"var(--dn)"};font-size:13px">${pc(c)}</div>
+      <svg id="sp${i}" aria-hidden="true"></svg><div class="chips">${chips}</div>
+      <div class="meta"><span>${w.ops} órdenes</span><span>${w.parado?esc(w.motivo):"activa"}</span></div></div>`}).join("");
+  document.getElementById("ops").innerHTML=D.operaciones.length?D.operaciones.slice(0,25).map(o=>`<div class="op"><div class="ico ${o.lado==="compra"?"b":"v"}">${o.lado==="compra"?"↑":"↓"}</div><div><b>${esc(o.coin)}</b> · ${esc(o.lado)} <small>${esc(o.wallet)} · ${esc(fdt(o.t))}${o.motivo&&o.motivo!=="copia"?" · "+esc(o.motivo):""}</small></div><div class="num">${usd(o.nocional)}</div></div>`).join(""):`<div class="empty">Todavía no ha copiado ninguna operación. Los traders abren unas 4 posiciones nuevas por semana entre los tres.</div>`;
+  draw();
+}catch(e){document.getElementById("upd").textContent="Sin datos todavía"}}
+const ro=new ResizeObserver(draw);ro.observe(document.querySelector("main"));
 load();setInterval(load,60000);
 }</script>
-</main></body></html>
+</body></html>
