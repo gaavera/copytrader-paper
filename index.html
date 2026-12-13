@@ -76,6 +76,14 @@ td .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right
 
 <div class="top"><div class="brand"><i></i>Copytrader · paper</div><div class="pill" id="upd">Cargando…</div></div>
 
+<div class="sec"><h2><span class="tag bt">AÑO PASADO</span> + <span class="tag live">EN VIVO</span>Si hubieras empezado hace un año</h2><p id="fullr">—</p></div>
+<div class="panel">
+  <svg class="chart" id="full" role="img" aria-label="Simulación del último año seguida del paper en vivo" style="height:300px"></svg>
+  <div class="legend" id="fulll"></div>
+  <div class="rank" id="fullrank"></div>
+</div>
+<p class="note">Línea continua hasta la marca "hoy": simulación con datos reales del último año. Desde la marca: lo que va pasando en paper, aplicado sobre lo acumulado. Escala logarítmica.</p>
+
 <div class="sec"><h2><span class="tag live">EN VIVO</span>Qué está pasando</h2><p id="desde">Paper desde —</p></div>
 <div class="panel">
   <svg class="chart" id="cmp" role="img" aria-label="Comparativa en vivo de las estrategias"></svg>
@@ -153,6 +161,7 @@ function plot(svg,series,{base,log,area,axisFmt}){
   const ticks=log?[1000,2000,4000,8000,16000,32000].filter(v=>tf(v)>lo&&tf(v)<hi):[base,...[hi-pad,lo+pad].map(v=>v)].filter((v,i,a)=>i==0||Math.abs(y(v)-y(base))>16);
   for(const v of ticks)g+=`<text x="${L-8}" y="${y(v)+4}" text-anchor="end">${axisFmt(v)}</text>`;
   g+=`<text x="${L}" y="${H-5}">${esc(fdt(t0))}</text><text x="${W-R}" y="${H-5}" text-anchor="end">${esc(fdt(t1))}</text>`;
+  if(arguments[2].marker){const mx=x(arguments[2].marker);g+=`<line x1="${mx}" x2="${mx}" y1="${T}" y2="${H-B2}" stroke="#3ddc97" stroke-opacity=".5" stroke-dasharray="2 4"/><text x="${mx-6}" y="${T+12}" text-anchor="end" style="fill:#3ddc97">hoy →</text>`}
   series.forEach((s,k)=>{if(s.pts.length<2)return;
     const d=s.pts.map((q,i)=>(i?"L":"M")+x(q[0]).toFixed(1)+","+y(q[1]).toFixed(1)).join("");
     if(area&&k==series.length-1){const id="g"+k+Math.random().toString(36).slice(2,6);
@@ -208,7 +217,18 @@ function render(){
   const op=D.operaciones.filter(o=>o.est===sel).slice(0,25);
   document.getElementById("actp").textContent=s.nombre;
   document.getElementById("ops").innerHTML=op.length?op.map(o=>`<div class="op"><div class="ico ${o.lado==="compra"?"b":"v"}">${o.lado==="compra"?"↑":"↓"}</div><div><b>${esc(o.coin)}</b> · ${esc(o.lado)}<small>${esc(o.wallet)} · ${esc(fdt(o.t))}${o.motivo!=="copia"?" · "+esc(o.motivo):""}</small></div><div class="num">${usd(o.nocional)}</div></div>`).join(""):`<div class="empty">Todavía no ha copiado ninguna operación. Entre las tres wallets abren unas 4 posiciones nuevas por semana.</div>`;
-  renderBT();
+  renderBT();renderFull();
+}
+function renderFull(){
+  if(!B||!D)return;const ids=D.estrategias.map(e=>e.id).filter(id=>B.estrategias[id]);
+  const ser=ids.map(id=>{const b=B.estrategias[id],e=D.estrategias.find(x=>x.id===id),k=b.final/D.capital;
+    const live=e.historial.filter(r=>r[0]>b.curva.at(-1)[0]).map(r=>[r[0],r[1]*k]);
+    return {id,nombre:e.nombre,pts:b.curva.concat(live),ahora:e.equity*k,bt:b.final,vivo:e.equity/D.capital-1}});
+  document.getElementById("fullr").textContent=`${fd(B.ini)} → hoy · empezando con 2.000 $`;
+  plot(document.getElementById("full"),ser.map(s=>({pts:s.pts,col:COL[s.id],w:s.id===sel?2.8:1.7,op:s.id===sel?1:.75})),{base:D.capital,log:true,marker:B.fin,axisFmt:v=>v>=1000?(v/1000)+"k":v});
+  document.getElementById("fulll").innerHTML=ser.map(s=>`<span><b style="background:${COL[s.id]}"></b>${esc(s.nombre)}</span>`).join("");
+  document.getElementById("fullrank").innerHTML=[...ser].sort((a,b)=>b.ahora-a.ahora).map((s,i)=>`<div class="rk" style="--c:${COL[s.id]}" data-id="${s.id}"><span class="pos">${i+1}</span><div><b>${esc(s.nombre)}</b><small>año pasado: ${usd(s.bt,0)} · en vivo: <span style="color:${s.vivo>=0?"var(--up)":"var(--dn)"}">${pc(s.vivo)}</span></small></div><div class="num" style="text-align:right"><b>${usd(s.ahora,0)}</b><small style="color:var(--up)">${pc(s.ahora/D.capital-1,0)}</small></div><div class="vs num">desde<br>2.000 $</div></div>`).join("");
+  document.querySelectorAll("#fullrank .rk").forEach(el=>el.onclick=()=>{sel=el.dataset.id;history.replaceState(null,"","#"+sel);render()});
 }
 function renderBT(){
   if(!B||!D)return;const ids=D.estrategias.map(e=>e.id).filter(id=>B.estrategias[id]);
