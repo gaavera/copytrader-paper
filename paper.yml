@@ -1,0 +1,33 @@
+name: Copytrader paper
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"  # cada 10 minutos (GitHub a veces se retrasa unos minutos)
+  workflow_dispatch:         # botón para lanzarlo a mano
+
+permissions:
+  contents: write
+
+concurrency:
+  group: paper
+  cancel-in-progress: false
+
+jobs:
+  pasada:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - run: python paper_cloud.py
+      - name: Guardar estado
+        run: |
+          git config user.name "copytrader-bot"
+          git config user.email "copytrader-bot@users.noreply.github.com"
+          git add state.json data.json
+          git diff --cached --quiet || git commit -m "paper: $(date -u +%Y-%m-%dT%H:%MZ)"
+          git pull --rebase --autostash || true
+          git push

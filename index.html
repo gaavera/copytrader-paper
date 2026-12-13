@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Copytrader paper</title>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1416);--ink:light-dark(#14161a,#e6eef0);--mut:light-dark(#5b6470,#93a3a8);--rule:light-dark(#e3e6ea,#22312f);--teal:light-dark(#0b5d63,#4fb7bd);--neg:light-dark(#b42318,#f07a6e);--soft:light-dark(#eef5f5,#132124)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:22px 16px 40px}
+h1{font:400 40px/1.05 "Libre Caslon Text",Georgia,serif;margin:4px 0}
+h2{font-size:17px;margin:28px 0 8px}
+.mut{color:var(--mut);font-size:14px}.up{color:var(--teal)}.dn{color:var(--neg)}
+.chart{width:100%;height:200px;display:block;margin-top:12px}.chart text{font:12px Inter,sans-serif;fill:var(--mut)}
+.ws{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.w{background:var(--soft);padding:10px;border-radius:6px;font-size:14px}.w b{display:block;font-size:18px}
+@media(max-width:520px){.ws{grid-template-columns:1fr}}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+td,th{padding:6px 4px;border-bottom:1px solid var(--rule);text-align:right}td:first-child,th:first-child{text-align:left}
+th{color:var(--mut);font-weight:600;font-size:12px}
+.scroll{overflow-x:auto}
+</style></head><body><main>
+<p class="mut">Copytrader en paper · proporcional ×3 · 3 wallets</p>
+<h1 id="eq">—</h1>
+<p id="chg" class="mut">Cargando…</p>
+<svg class="chart" id="c" role="img" aria-label="Curva del capital"></svg>
+<h2>Por wallet</h2><div class="ws" id="ws"></div>
+<h2>Posiciones abiertas</h2><div class="scroll"><table id="pos"></table></div>
+<h2>Últimas operaciones</h2><div class="scroll"><table id="ops"></table></div>
+<p class="mut" id="upd" style="margin-top:20px"></p>
+<script>{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const eur=v=>Number(v).toLocaleString("es-ES",{maximumFractionDigits:2})+" $";
+const pc=v=>(v>=0?"+":"")+(v*100).toFixed(2).replace(".",",")+" %";
+const fd=ms=>new Date(ms).toLocaleString("es-ES",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+let D=null;
+function chart(){if(!D)return;const svg=document.getElementById("c"),W=svg.clientWidth||320,H=200,L=50,R=8,T=10,B=22,h=D.historial;
+ if(h.length<2){svg.innerHTML=`<text x="10" y="40">La curva aparece tras unas pasadas</text>`;return}
+ const ts=h.map(r=>r[0]),vs=h.map(r=>r[1]),t0=ts[0],t1=ts.at(-1),lo=Math.min(...vs,D.capital)*0.995,hi=Math.max(...vs,D.capital)*1.005;
+ const x=t=>L+(t-t0)/((t1-t0)||1)*(W-L-R),y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+ svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+ svg.innerHTML=`<line x1="${L}" x2="${W-R}" y1="${y(D.capital)}" y2="${y(D.capital)}" stroke="var(--rule)" stroke-dasharray="4 4"/><text x="${L-6}" y="${y(D.capital)+4}" text-anchor="end">${D.capital}</text>
+ <path d="${h.map((r,i)=>(i?"L":"M")+x(r[0]).toFixed(1)+","+y(r[1]).toFixed(1)).join("")}" fill="none" stroke="${vs.at(-1)>=D.capital?"var(--teal)":"var(--neg)"}" stroke-width="2"/>
+ <text x="${L}" y="${H-5}">${fd(t0)}</text><text x="${W-R}" y="${H-5}" text-anchor="end">${fd(t1)}</text>`}
+async function load(){try{
+ const r=await fetch("data.json?"+Date.now());D=await r.json();
+ const ch=D.equity/D.capital-1;
+ document.getElementById("eq").textContent=eur(D.equity);
+ document.getElementById("chg").innerHTML=`<span class="${ch>=0?"up":"dn"}">${pc(ch)}</span> desde ${esc(fd(D.inicio))} · empezó con ${eur(D.capital)}`;
+ document.getElementById("ws").innerHTML=D.wallets.map(w=>{const c=w.equity/w.cap0-1;return `<div class="w">${esc(w.nombre)}<b class="${c>=0?"up":"dn"}">${eur(w.equity)}</b>${pc(c)} · ${w.ops} órdenes${w.parado?`<br><span class="dn">Parada: ${esc(w.motivo)}</span>`:""}${w.ignorando.length?`<br><span class="mut">Esperando a que cierre: ${esc(w.ignorando.join(", "))}</span>`:""}</div>`}).join("");
+ const ps=D.wallets.flatMap(w=>w.posiciones.map(p=>({...p,w:w.nombre})));
+ document.getElementById("pos").innerHTML=ps.length?"<tr><th>Moneda</th><th>Wallet</th><th>Lado</th><th>Tamaño</th><th>Resultado</th></tr>"+ps.map(p=>`<tr><td>${esc(p.coin)}</td><td>${esc(p.w)}</td><td>${p.tam>0?"Long":"Short"}</td><td>${eur(p.nocional)}</td><td class="${p.pnl>=0?"up":"dn"}">${eur(p.pnl)}</td></tr>`).join(""):"<tr><td class='mut'>Sin posiciones abiertas ahora mismo</td></tr>";
+ document.getElementById("ops").innerHTML=D.operaciones.length?"<tr><th>Cuándo</th><th>Wallet</th><th>Moneda</th><th>Lado</th><th>Importe</th></tr>"+D.operaciones.map(o=>`<tr><td>${esc(fd(o.t))}</td><td>${esc(o.wallet)}</td><td>${esc(o.coin)}</td><td>${esc(o.lado)}</td><td>${eur(o.nocional)}</td></tr>`).join(""):"<tr><td class='mut'>Todavía no ha copiado ninguna operación</td></tr>";
+ document.getElementById("upd").textContent="Última pasada: "+fd(Date.parse(D.actualizado))+". El bot pasa cada 10 minutos aprox. La página se recarga sola.";
+ chart();
+}catch(e){document.getElementById("chg").textContent="Aún no hay datos: espera a la primera pasada del bot."}}
+const ro=new ResizeObserver(chart);ro.observe(document.querySelector("main"));
+load();setInterval(load,60000);
+}</script>
+</main></body></html>
