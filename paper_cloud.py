@@ -1,13 +1,10 @@
-"""Copytrader en PAPER para GitHub Actions (una pasada por ejecución).
+"""Copytrader en PAPER para GitHub Actions: varias estrategias a la vez (una pasada por ejecución).
 
-Cada ejecución:
-  1. Lee el estado guardado (state.json).
-  2. Mira las posiciones actuales de cada wallet en Hyperliquid.
-  3. Copia los cambios en papel: proporcional xMULT, sin stop de precio,
-     y deja de copiar a una wallet si su trader cae más de STOP_TRADER desde su máximo.
-  4. Guarda estado, historial y docs/data.json para la página.
-
-No usa claves ni envía órdenes: solo lee la API pública.
+Cada estrategia tiene su propio capital simulado y copia a sus wallets:
+  - "prop": tu posición = la del trader x (tu capital / su cuenta) x MULT
+  - "todo": todo tu capital dentro, repartido como lo reparte el trader, a APAL
+Todas: sin stop de precio; dejan de copiar una wallet si su trader cae STOP_TRADER desde su máximo.
+Solo copian posiciones abiertas después de empezar. No usa claves ni envía órdenes.
 """
 import json
 import os
@@ -16,17 +13,23 @@ from datetime import datetime, timezone
 
 import requests
 
-WALLETS = {
+NOMBRES = {
     "0x5661a070eb13c7c55ac3210b2447d4bea426cbf5": "0x5661",
     "0xaf6f7a06f7bfb3bdf7bcd2c751564f4990d1efc7": "0xaf6f",
     "0x58ca77986fe30d06840a4066236ced1e93d0a713": "0x58ca",
 }
+TRES = list(NOMBRES)
+ESTRATEGIAS = [
+    {"id": "x3", "nombre": "Proporcional ×3", "wallets": TRES, "modo": "prop", "valor": 3.0, "principal": True},
+    {"id": "x1", "nombre": "Proporcional ×1", "wallets": TRES, "modo": "prop", "valor": 1.0},
+    {"id": "t1", "nombre": "Todo el capital 1x", "wallets": TRES, "modo": "todo", "valor": 1.0},
+    {"id": "t2", "nombre": "Todo el capital 2x", "wallets": TRES, "modo": "todo", "valor": 2.0},
+    {"id": "af", "nombre": "Solo 0xaf6f · todo 2x", "wallets": [TRES[1]], "modo": "todo", "valor": 2.0},
+]
 CAPITAL = 2000.0
-MULT = 3.0               # proporcional x3
-STOP_TRADER = 0.30       # deja de copiar si el trader cae un 30 % desde su máximo
+STOP_TRADER = 0.30
 TAKER_FEE = 0.00045
-SLIPPAGE_BPS = 2.0
-RETRASO_BPS = 3.0
+COSTE_BPS = 5.0          # slippage + retraso
 ORDEN_MIN = 10.0
 MAX_APAL = 10.0
 MAX_HIST = 20000
@@ -54,28 +57,27 @@ def ahora_ms():
     return int(time.time() * 1000)
 
 
+def nueva_parte(cap):
+    return {"cap0": cap, "cash": cap, "pos": {}, "entrada": {}, "ignorar": [], "lider": {},
+            "parado": False, "motivo": "", "ops": 0, "saltadas": 0, "comisiones": 0.0, "funding": 0.0}
+
+
 def cargar():
     if os.path.exists(ESTADO):
         with open(ESTADO, encoding="utf-8") as f:
-            return json.load(f)
-    return {"inicio": ahora_ms(), "wallets": {}, "historial": [], "operaciones": []}
-
-
-def nueva_parte():
-    return {"cap0": CAPITAL / len(WALLETS), "cash": CAPITAL / len(WALLETS), "pos": {},
-            "entrada": {}, "ignorar": [], "lider": {}, "parado": False, "motivo": "",
-            "ops": 0, "saltadas": 0, "comisiones": 0.0, "funding": 0.0,
-            "ultimo_funding": ahora_ms()}
+            e = json.load(f)
+        if "estrategias" in e:
+            return e
+    return {"inicio": ahora_ms(), "ultimo_funding": ahora_ms(), "estrategias": {}, "operaciones": []}
 
 
 def equity(p, mids):
-    u = sum(q * (mids.get(c, p["entrada"][c]) - p["entrada"][c]) for c, q in p["pos"].items() if q)
-    return p["cash"] + u
+    return p["cash"] + sum(q * (mids.get(c, p["entrada"][c]) - p["entrada"][c]) for c, q in p["pos"].items() if q)
 
 
-def ejecutar(p, coin, delta, mid, estado, nombre, motivo):
+def ejecutar(p, coin, delta, mid, estado, est, nombre, motivo):
     lado = 1 if delta > 0 else -1
-    px = mid * (1 + lado * (SLIPPAGE_BPS + RETRASO_BPS) / 1e4)
+    px = mid * (1 + lado * COSTE_BPS / 1e4)
     fee = abs(delta) * px * TAKER_FEE
     p["cash"] -= fee
     p["comisiones"] += fee
@@ -86,8 +88,7 @@ def ejecutar(p, coin, delta, mid, estado, nombre, motivo):
         p["entrada"][coin] = (e0 * abs(q0) + px * abs(delta)) / abs(q1)
     else:
         cerrado = min(abs(delta), abs(q0))
-        pnl = cerrado * (px - p["entrada"][coin]) * (1 if q0 > 0 else -1)
-        p["cash"] += pnl
+        p["cash"] += cerrado * (px - p["entrada"][coin]) * (1 if q0 > 0 else -1)
         if q0 * q1 < 0:
             p["entrada"][coin] = px
     if abs(q1) < 1e-12:
@@ -96,11 +97,10 @@ def ejecutar(p, coin, delta, mid, estado, nombre, motivo):
     else:
         p["pos"][coin] = q1
     p["ops"] += 1
-    estado["operaciones"].append({"t": ahora_ms(), "wallet": nombre, "coin": coin,
+    estado["operaciones"].append({"t": ahora_ms(), "est": est, "wallet": nombre, "coin": coin,
                                   "lado": "compra" if delta > 0 else "venta",
-                                  "tam": abs(delta), "px": px, "nocional": abs(delta) * px,
-                                  "motivo": motivo})
-    estado["operaciones"] = estado["operaciones"][-500:]
+                                  "nocional": round(abs(delta) * px, 2), "motivo": motivo})
+    estado["operaciones"] = estado["operaciones"][-800:]
 
 
 def caida_trader(addr):
@@ -114,93 +114,115 @@ def caida_trader(addr):
     return (pico - pnl[-1][1]) / max(av_pico, 1.0)
 
 
+def objetivo(p, modo, valor, coin, despues, av, mids):
+    eq = max(equity(p, mids), 0)
+    if modo == "prop":
+        obj = despues * p["cap0"] / max(av, 1.0) * valor
+    else:
+        noc = {c: abs(q) * mids.get(c, 0) for c, q in p["lider"].items()
+               if abs(q) > 1e-12 and c not in p["ignorar"]}
+        tot = sum(noc.values())
+        obj = 0.0 if tot <= 0 or abs(despues) < 1e-12 or coin not in noc else \
+            (1 if despues > 0 else -1) * noc[coin] / tot * eq * valor / mids[coin]
+    tope = MAX_APAL * eq / mids[coin]
+    return max(-tope, min(tope, obj))
+
+
 def pasada():
     estado = cargar()
     mids = {k: float(v) for k, v in info({"type": "allMids"}).items()}
     t = ahora_ms()
-    por_wallet = {}
-    for addr, nombre in WALLETS.items():
-        p = estado["wallets"].get(addr)
+    # Una sola consulta por wallet, compartida por todas las estrategias
+    datos = {}
+    for addr in TRES:
         st = info({"type": "clearinghouseState", "user": addr})
-        av = float(st["marginSummary"]["accountValue"])
-        pos = {x["position"]["coin"]: float(x["position"]["szi"]) for x in st.get("assetPositions", [])}
-        if p is None:  # primera vez: no entramos en lo que ya tenía abierto
-            p = nueva_parte()
-            p["ignorar"] = sorted(c for c, q in pos.items() if q)
-            p["lider"] = pos
-            estado["wallets"][addr] = p
-            por_wallet[nombre] = equity(p, mids)
-            continue
+        datos[addr] = {
+            "av": float(st["marginSummary"]["accountValue"]),
+            "pos": {x["position"]["coin"]: float(x["position"]["szi"]) for x in st.get("assetPositions", [])},
+            "funding": info({"type": "userFunding", "user": addr,
+                             "startTime": estado["ultimo_funding"], "endTime": t}) or [],
+            "caida": caida_trader(addr),
+        }
+    estado["ultimo_funding"] = t
 
-        # Funding de lo que tenemos abierto, a partir de lo que pagó/cobró el trader
-        fund = info({"type": "userFunding", "user": addr, "startTime": p["ultimo_funding"], "endTime": t}) or []
-        for e in fund:
-            d = e["delta"]
-            szi = float(d.get("szi", 0))
-            mia = p["pos"].get(d["coin"], 0.0)
-            if szi and mia:
-                pago = float(d["usdc"]) / szi * mia
-                p["cash"] += pago
-                p["funding"] += pago
-        p["ultimo_funding"] = t
-
-        if not p["parado"] and caida_trader(addr) > STOP_TRADER:
-            for c, q in list(p["pos"].items()):
-                if c in mids:
-                    ejecutar(p, c, -q, mids[c], estado, nombre, "trader cae >30 %")
-            p["parado"], p["motivo"] = True, f"el trader cayó más de un {STOP_TRADER:.0%}"
-
-        if not p["parado"]:
-            for c in sorted(set(pos) | set(p["lider"]) | set(p["pos"])):
-                antes, despues = p["lider"].get(c, 0.0), pos.get(c, 0.0)
+    for E in ESTRATEGIAS:
+        S = estado["estrategias"].setdefault(E["id"], {"partes": {}, "historial": []})
+        cap = CAPITAL / len(E["wallets"])
+        for addr in E["wallets"]:
+            d, nombre = datos[addr], NOMBRES[addr]
+            p = S["partes"].get(addr)
+            if p is None:  # primera vez: no entramos en lo que ya tenía abierto
+                p = nueva_parte(cap)
+                p["ignorar"] = sorted(c for c, q in d["pos"].items() if q)
+                p["lider"] = d["pos"]
+                S["partes"][addr] = p
+                continue
+            for e in d["funding"]:
+                dl = e["delta"]
+                szi, mia = float(dl.get("szi", 0)), p["pos"].get(dl["coin"], 0.0)
+                if szi and mia:
+                    pago = float(dl["usdc"]) / szi * mia
+                    p["cash"] += pago
+                    p["funding"] += pago
+            if not p["parado"] and d["caida"] > STOP_TRADER:
+                for c, q in list(p["pos"].items()):
+                    if c in mids:
+                        ejecutar(p, c, -q, mids[c], estado, E["id"], nombre, "trader cae >30 %")
+                p["parado"], p["motivo"] = True, f"el trader cayó más de un {STOP_TRADER:.0%}"
+            antes_lider = p["lider"]
+            p["lider"] = d["pos"]
+            if p["parado"]:
+                continue
+            for c in sorted(set(d["pos"]) | set(antes_lider)):
+                antes, despues = antes_lider.get(c, 0.0), d["pos"].get(c, 0.0)
                 if c in p["ignorar"]:
                     if abs(despues) < 1e-12 or antes * despues < 0:
-                        p["ignorar"].remove(c)  # cerró la vieja: desde ahora se copia
+                        p["ignorar"].remove(c)
                     if c in p["ignorar"] or abs(despues) < 1e-12:
                         continue
                 if c not in mids or abs(despues - antes) < 1e-12:
-                    continue  # solo se actúa cuando el trader cambia su posición
-                objetivo = despues * p["cap0"] / max(av, 1.0) * MULT
-                tope = MAX_APAL * max(equity(p, mids), 0) / mids[c]
-                objetivo = max(-tope, min(tope, objetivo))
-                delta = objetivo - p["pos"].get(c, 0.0)
+                    continue
+                obj = objetivo(p, E["modo"], E["valor"], c, despues, d["av"], mids)
+                delta = obj - p["pos"].get(c, 0.0)
                 if abs(delta) * mids[c] < ORDEN_MIN:
-                    if abs(objetivo) < 1e-12 and p["pos"].get(c):
+                    if abs(obj) < 1e-12 and p["pos"].get(c):
                         delta = -p["pos"][c]
                     else:
-                        if abs(despues - antes) > 1e-12:
-                            p["saltadas"] += 1
+                        p["saltadas"] += 1
                         continue
                 if abs(delta) > 1e-12:
-                    ejecutar(p, c, delta, mids[c], estado, nombre, "copia")
-        p["lider"] = pos
-        por_wallet[nombre] = equity(p, mids)
+                    ejecutar(p, c, delta, mids[c], estado, E["id"], nombre, "copia")
+        total = sum(equity(p, mids) for p in S["partes"].values())
+        S["historial"].append([t, round(total, 2)] + [round(equity(S["partes"][a], mids), 2) for a in E["wallets"]])
+        S["historial"] = S["historial"][-MAX_HIST:]
 
-    total = sum(por_wallet.values())
-    estado["historial"].append([t, round(total, 2)] + [round(por_wallet.get(n, 0), 2) for n in WALLETS.values()])
-    estado["historial"] = estado["historial"][-MAX_HIST:]
     with open(ESTADO, "w", encoding="utf-8") as f:
         json.dump(estado, f)
 
-    resumen = {
-        "actualizado": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "inicio": estado["inicio"], "capital": CAPITAL, "mult": MULT, "stop_trader": STOP_TRADER,
-        "equity": round(total, 2), "nombres": list(WALLETS.values()),
-        "wallets": [{"nombre": WALLETS[a], "addr": a, "equity": round(equity(p, mids), 2),
-                     "cap0": p["cap0"], "ops": p["ops"], "saltadas": p["saltadas"],
-                     "comisiones": round(p["comisiones"], 2), "funding": round(p["funding"], 2),
-                     "parado": p["parado"], "motivo": p["motivo"], "ignorando": p["ignorar"],
-                     "posiciones": [{"coin": c, "tam": q, "entrada": p["entrada"][c],
-                                     "nocional": abs(q) * mids.get(c, p["entrada"][c]),
-                                     "pnl": q * (mids.get(c, p["entrada"][c]) - p["entrada"][c])}
-                                    for c, q in p["pos"].items()]}
-                    for a, p in estado["wallets"].items()],
-        "historial": estado["historial"][::max(1, len(estado["historial"]) // 1500)],
-        "operaciones": estado["operaciones"][-60:][::-1],
-    }
+    salida = {"actualizado": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+              "inicio": estado["inicio"], "capital": CAPITAL, "stop_trader": STOP_TRADER,
+              "estrategias": [], "operaciones": estado["operaciones"][-150:][::-1]}
+    for E in ESTRATEGIAS:
+        S = estado["estrategias"][E["id"]]
+        h = S["historial"]
+        salida["estrategias"].append({
+            "id": E["id"], "nombre": E["nombre"], "principal": E.get("principal", False),
+            "modo": E["modo"], "valor": E["valor"],
+            "equity": h[-1][1] if h else CAPITAL,
+            "historial": h[::max(1, len(h) // 1200)] + (h[-1:] if h else []),
+            "wallets": [{"nombre": NOMBRES[a], "addr": a, "equity": round(equity(p, mids), 2),
+                         "cap0": p["cap0"], "ops": p["ops"], "saltadas": p["saltadas"],
+                         "comisiones": round(p["comisiones"], 2), "funding": round(p["funding"], 2),
+                         "parado": p["parado"], "motivo": p["motivo"], "ignorando": p["ignorar"],
+                         "posiciones": [{"coin": c, "tam": q, "entrada": p["entrada"][c],
+                                         "nocional": abs(q) * mids.get(c, p["entrada"][c]),
+                                         "pnl": q * (mids.get(c, p["entrada"][c]) - p["entrada"][c])}
+                                        for c, q in p["pos"].items()]}
+                        for a, p in ((a, S["partes"][a]) for a in E["wallets"] if a in S["partes"])],
+        })
     with open(DATOS_WEB, "w", encoding="utf-8") as f:
-        json.dump(resumen, f)
-    print(f"{resumen['actualizado']}  equity {total:,.2f} $  ({total / CAPITAL - 1:+.2%})")
+        json.dump(salida, f)
+    print(salida["actualizado"], " | ".join(f"{e['id']} {e['equity']:,.2f}" for e in salida["estrategias"]))
 
 
 if __name__ == "__main__":

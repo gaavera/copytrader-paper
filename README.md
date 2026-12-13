@@ -26,6 +26,18 @@ Funciona en los servidores gratuitos de GitHub cada ~10 minutos. No usa claves n
 
 A partir de ahí se ejecuta solo cada ~10 minutos, aunque tengas todo apagado.
 
+## Estrategias que corren a la vez
+
+Todas con 2.000 $ y empezando el mismo día:
+
+- Proporcional ×3 (la principal).
+- Proporcional ×1.
+- Todo el capital 1x.
+- Todo el capital 2x.
+- Solo 0xaf6f a todo el capital 2x.
+
+La web también muestra la simulación del último año de cada una, guardada en `backtest.json`.
+
 ## Cómo funciona
 
 - En la primera pasada apunta lo que cada trader ya tenía abierto y **no lo copia**. Solo copia lo que abran a partir de ahora.
