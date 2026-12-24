@@ -7,10 +7,12 @@ dependencies = [
     "alembic>=1.13",
     "fastapi>=0.115",
     "psycopg[binary]>=3.2",
+    "pyjwt>=2.9",
     "pydantic>=2.9",
     "pydantic-settings>=2.5",
     "pyyaml>=6.0",
     "sqlalchemy>=2.1",
+    "tzdata",
     "uvicorn>=0.30",
 ]
 
@@ -24,11 +26,11 @@ build-backend = "hatchling.build"
 # Cada carpeta aporta un subpaquete del espacio de nombres `biosphere` (PEP 420).
 # Al crear un módulo nuevo hay que añadirlo aquí y en mypy_path.
 [tool.hatch.build]
-dev-mode-dirs = ["core", "database", "backend"]
+dev-mode-dirs = ["core", "models", "automation", "iot", "simulation", "database", "backend"]
 
 [tool.hatch.build.targets.wheel]
-only-include = ["core/biosphere", "database/biosphere", "backend/biosphere"]
-sources = ["core", "database", "backend"]
+only-include = ["core/biosphere", "models/biosphere", "automation/biosphere", "iot/biosphere", "simulation/biosphere", "database/biosphere", "backend/biosphere"]
+sources = ["core", "models", "automation", "iot", "simulation", "database", "backend"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -44,10 +46,12 @@ ignore = ["RUF001", "RUF002", "RUF003"]  # símbolos griegos y científicos en t
 
 [tool.ruff.lint.per-file-ignores]
 "database/migrations/versions/*" = ["E501"]  # código generado
+"automation/biosphere/automation/advice.py" = ["E501"]  # textos
+"backend/biosphere/backend/*.py" = ["E501"]
 
 [tool.mypy]
 plugins = ["pydantic.mypy"]
 strict = true
 namespace_packages = true
 explicit_package_bases = true
-mypy_path = "core:database:backend"
+mypy_path = "core:models:automation:iot:simulation:database:backend"

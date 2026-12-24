@@ -6,6 +6,7 @@ x-backend: &backend
   environment:
     BIOSPHERE_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
     BIOSPHERE_DEVICE_MODE: ${BIOSPHERE_DEVICE_MODE:-simulated}
+    BIOSPHERE_SECRET_KEY: ${BIOSPHERE_SECRET_KEY:?Copia .env.example a .env}
 
 services:
   db:
@@ -25,6 +26,11 @@ services:
   migrate:
     <<: *backend
     command: sh -c "alembic upgrade head && python -m biosphere.database.seed"
+    environment:
+      BIOSPHERE_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      BIOSPHERE_SECRET_KEY: ${BIOSPHERE_SECRET_KEY:?Copia .env.example a .env}
+      BIOSPHERE_ADMIN_USER: ${BIOSPHERE_ADMIN_USER:?Copia .env.example a .env}
+      BIOSPHERE_ADMIN_PASSWORD: ${BIOSPHERE_ADMIN_PASSWORD:?Copia .env.example a .env}
     depends_on:
       db: {condition: service_healthy}
 
@@ -37,6 +43,23 @@ services:
       test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://localhost:8000/ready')"]
       interval: 5s
       retries: 12
+
+  # Único proceso que mide, decide y actúa: no se debe escalar a más de una réplica.
+  engine:
+    <<: *backend
+    command: python -m biosphere.backend.engine
+    restart: unless-stopped
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
+  web:
+    build: {context: ., dockerfile: infrastructure/Dockerfile.frontend}
+    image: biosphere-web
+    environment:
+      BIOSPHERE_API_URL: http://api:8000
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      api: {condition: service_healthy}
 
 volumes:
   db-data:

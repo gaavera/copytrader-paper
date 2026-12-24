@@ -1,6 +1,8 @@
-# BIOSPHERE: arquitectura (Fase 1)
+# BIOSPHERE: arquitectura
 
-Estado: propuesta de diseño, pendiente de tu revisión. Lo que ya existe en código se indica como **[hecho]**.
+Estado: fases 1 a 4, 7 y 8 construidas; fases 5, 6, 9 y 10 pendientes. Lo que ya existe en código se
+indica como **[hecho]**. Para lo que vendría después del invernadero, ver el [informe de
+expansión](05-expansion.md) y la [alineación académica](06-alineacion-academica.md).
 
 ## 1. Alcance
 
@@ -33,7 +35,7 @@ Un invernadero (varios en el esquema de datos) con diez sensores y ocho actuador
 | Núcleo | Python 3.12, FastAPI, Pydantic | Modelos, control y ML en un solo lenguaje, con API tipada | Node: obligaría a duplicar los modelos |
 | Datos | PostgreSQL 16 + TimescaleDB opcional | SQL único para relaciones y series; el esquema funciona sin la extensión | InfluxDB: segundo almacén sin necesidad a esta escala |
 | Acceso | SQLAlchemy 2, Alembic | Tipado y migraciones reproducibles | SQL a mano |
-| Tiempo real | SSE | El flujo es servidor → cliente; las órdenes van por REST | WebSocket: bidireccional sin necesitarlo |
+| Tiempo real | Sondeo cada 5 s desde el cliente **[hecho]** | Con un ciclo de motor de 5 s no hay nada que ganar con un flujo abierto, y el sondeo sobrevive a reinicios de API sin reconexión. Se revisará si se añaden muchas instalaciones | SSE y WebSocket: complejidad de reconexión sin beneficio a esta escala |
 | Frontend | Next.js, TypeScript, Tailwind, Recharts | Preferencia del proyecto. Tipos generados desde OpenAPI | |
 | Dispositivos | MQTT (Fase 9 o posterior) | Estándar para ESP32 y Raspberry Pi. Arduino, vía puente serie | HTTP desde el dispositivo |
 | Colas | Ninguna: tabla `actuator_command` | Un invernadero genera pocas órdenes y así quedan auditadas | Redis, Celery |
@@ -62,13 +64,13 @@ flowchart LR
 |---|---|---|---|
 | `core/` | Tipos, unidades, catálogos y puertos | nada | 1 **[hecho]** |
 | `database/` | Esquema, migraciones, datos iniciales | core | 1 **[hecho]** |
-| `backend/` | API REST, permisos, SSE | todos | 1 **[base hecha]** |
-| `models/` | Ecuaciones biofísicas puras | core | 2 y 5 |
-| `simulation/` | Integrador, tiempo sintético, sensores virtuales, gemelo | core, models, automation | 2 y 7 |
-| `iot/` | Pasarelas a dispositivos | core | 2 |
-| `automation/` | Controladores, reglas, seguridad | core | 4 |
-| `intelligence/` | ML, anomalías, riesgos | core, models | 6 |
-| `frontend/` | Interfaz | API | 3 |
+| `backend/` | API REST, permisos, motor de control | todos | 1, 2, 7 y 8 **[hecho]** |
+| `models/` | Ecuaciones biofísicas puras | core | 2 **[hecho]**, biología ampliada en 5 |
+| `simulation/` | Integrador, tiempo sintético, sensores virtuales, gemelo | core, models, automation | 2 y 7 **[hecho]** |
+| `iot/` | Pasarelas a dispositivos y control de calidad | core | 2 **[hecho]**; MQTT en 9 |
+| `automation/` | Controladores, consignas, seguridad, recomendaciones | core | 4 **[hecho]** |
+| `intelligence/` | ML entrenado con datos reales | core, models | 6, pendiente |
+| `frontend/` | Interfaz | API | 3 **[hecho]** |
 
 `core/` e `intelligence/` no estaban en la lista original. El primero evita dependencias circulares; el segundo separa el ML de las ecuaciones de `models/`, que se confundirían. Un test comprueba estas reglas de importación **[hecho]**. Los contratos están en [`ports.py`](../core/biosphere/core/ports.py).
 
@@ -89,15 +91,19 @@ erDiagram
   actuator ||--o{ actuator_command : recibe
 ```
 
-Estas diez tablas existen y están migradas **[hecho]**. El resto llega con la fase que lo usa:
+Estas diez tablas existen y están migradas **[hecho]**. La segunda migración añade cinco más
+**[hecho]**: `app_user` (con rol), `alert` (con índice único parcial que impide dos alertas abiertas
+iguales), `engine_state` (latido y estado del motor, que permite reanudar sin recalcular),
+`estimate` (salidas de modelo, con `source` limitado a `estimated` o `predicted`) y `resource_usage`
+(consumos por hora). El resto llega con la fase que lo use:
 
 | Fase | Tablas |
 |---|---|
-| 2 | `app_user` |
-| 4 | `automation_rule`, `alert` |
-| 6 | `model_version`, `prediction`, `anomaly`, `recommendation` |
-| 7 | `scenario`, `simulation_run`, `simulation_point` |
+| 6 | `model_version`, `anomaly` persistida |
 | 9 | `weather_forecast`, `satellite_observation` |
+
+Las recomendaciones y los escenarios del gemelo **no** se persisten: se calculan al vuelo desde el
+estado actual, así que guardarlos solo serviría para que envejecieran.
 
 Garantías impuestas por la propia base de datos **[hecho]**:
 
@@ -110,7 +116,10 @@ Los datos iniciales añaden otra: un perfil de cultivo publicado no cambia; se p
 
 El último valor, la última actualización y el estado de un sensor **se calculan** a partir de las lecturas. Un sensor es obsoleto si su última lectura supera tres intervalos de medición. Las horas de marcha y los kWh se integran desde `actuator_state`.
 
-**Volumen:** diez sensores generan unas 8.600 lecturas al día (3,2 millones al año). PostgreSQL lo asume; TimescaleDB aporta compresión y agregados cuando crezca.
+**Volumen:** con el muestreo actual (15 s en las variables rápidas, 60 s en las lentas) diez sensores
+generan unas 50.000 lecturas al día por invernadero. PostgreSQL lo asume; TimescaleDB aporta
+compresión y agregados cuando crezca. Las consultas de serie agregan por intervalo según el periodo
+pedido, nunca devuelven el crudo de 30 días.
 
 ## 6. Procedencia
 
@@ -125,7 +134,14 @@ El último valor, la última actualización y el estado de un sensor **se calcul
 
 ## 7. Control
 
-Ciclo del motor cada 60 s: leer → validar calidad → decidir → supervisar → aplicar → registrar.
+Ciclo del motor cada 5 s **[hecho]**: clima → avanzar el invernadero virtual → medir → validar
+calidad → decidir → supervisar → aplicar → registrar. Al arrancar por primera vez calcula el
+histórico configurado (14 días por omisión) con paso de 60 s; si se reanuda, continúa desde
+`engine_state` y rellena solo el hueco.
+
+**Un único proceso actúa.** El motor toma un cerrojo de aviso de PostgreSQL, de modo que dos motores
+no pueden mandar sobre el mismo invernadero. La API nunca acciona un equipo: escribe la orden como
+pendiente y responde 202; si el motor lleva más de 30 s sin latido, responde 503.
 
 | Variable | Método | Por qué |
 |---|---|---|
@@ -154,16 +170,26 @@ Ciclo del motor cada 60 s: leer → validar calidad → decidir → supervisar �
 
 ## 8. API
 
-Prefijo `/api/v1`, documentación automática en `/docs`. Disponible **[hecho]**: `/health`, `/ready`, `/catalog/variables`, `/catalog/actuators`, `/crops`, `/crops/{slug}`.
+Prefijo `/api/v1`, documentación automática en `/docs`. Abiertos: `/health` y `/ready`. Todo lo
+demás exige sesión **[hecho]**.
 
-| Fase | Recursos previstos |
+| Grupo | Recursos |
 |---|---|
-| 2 | `/auth/token`, `/greenhouses/{id}`, `/sensors`, `/sensors/{id}/readings`, `/actuators`, `/stream` |
-| 4 | `/commands`, `/commands/{id}/approval`, `/control-mode`, `/rules`, `/alerts` |
-| 6 | `/models`, `/predictions`, `/anomalies`, `/recommendations` |
-| 7 y 8 | `/scenarios`, `/simulations`, `/simulations/compare`, `/optimizations` |
+| Sesión | `/auth/login`, `/auth/logout`, `/auth/me` |
+| Catálogo | `/catalog/variables`, `/catalog/actuators`, `/crops`, `/crops/{slug}` |
+| Instalación | `/greenhouses`, `/greenhouses/{id}`, `/snapshot`, `/series`, `/estimates`, `/activity`, `/usage`, `/statistics`, `/export.csv` |
+| Operación | `/commands`, `/commands/{id}/approve`, `/reject`, `/control`, `/control/mode`, `/control/settings`, `/alerts`, `/alerts/{id}/acknowledge` |
+| Modelos | `/models`, `/projection`, `/anomalies`, `/recommendations`, `/twin`, `/optimise` |
+| Administración | `/users`, `/sensors/{id}`, `/actuators/{id}`, `/cycles` |
 
-**Acceso:** tres roles. `viewer` lee, `operator` da órdenes y aprueba, `admin` configura. Entra en la Fase 2, antes del primer endpoint de escritura. Los actuales son de solo lectura y Compose solo los expone en `127.0.0.1`.
+La sesión viaja en una cookie `HttpOnly` con `SameSite=Strict` y firma HS256 de 12 h; el frontend
+reexpone la API en su propio origen para que la cookie no cruce dominios. Cinco intentos fallidos de
+contraseña por usuario y minuto devuelven 429. Las operaciones costosas (proyección, optimización,
+gemelo) comparten un semáforo de dos ejecuciones simultáneas.
+
+**Acceso:** tres roles **[hecho]**. `viewer` lee, `operator` da órdenes y aprueba, `admin` configura.
+El rol se relee de la base de datos en cada petición, no se confía al contenido del testigo. Compose
+solo expone los puertos en `127.0.0.1`.
 
 ## 9. Flujos de usuario
 
@@ -173,7 +199,11 @@ Prefijo `/api/v1`, documentación automática en `/docs`. Disponible **[hecho]**
 4. **Cambiar de cultivo:** cerrar ciclo (con cosecha pesada) → elegir perfil → reglas y modelos adoptan sus rangos.
 5. **Analizar:** Analytics → periodo → estadísticas → exportar.
 
-**Diseño visual (Fase 3).** Fondo claro, azul oscuro y verde científico, densidad de instrumento, sin tarjetas decorativas. El color saturado se reserva a las alarmas, como en los SCADA de alto rendimiento.
+**Diseño visual **[hecho]**.** Fondo claro, texto casi negro, verde funcional y ámbar o rojo apagado
+para avisos; densidad de instrumento, tablas antes que tarjetas, tipografía editorial para los
+títulos y cifras tabulares. El color saturado se reserva a las alarmas, como en los SCADA de alto
+rendimiento. La procedencia es visible siempre: línea discontinua para las estimaciones y aviso
+permanente de instalación simulada.
 
 ## 10. Riesgos
 

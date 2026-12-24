@@ -68,6 +68,8 @@ class Greenhouse(Base):
     height_m: Mapped[float]
     control_mode: Mapped[str] = mapped_column(server_default=ControlMode.MANUAL.value)
     device_mode: Mapped[str] = mapped_column(server_default=DeviceMode.SIMULATED.value)
+    #: ControlSettings: ajustes del usuario sobre las consignas del cultivo.
+    control_settings: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))
 
 
 class Crop(Base):
@@ -184,6 +186,8 @@ class ActuatorCommand(Base):
     requested_level: Mapped[float]
     applied_level: Mapped[float | None]
     reason: Mapped[str]
+    #: Usuario que la ordenó o la aprobó; nulo si la decidió el controlador.
+    username: Mapped[str | None]
     #: Lecturas que justificaron la decisión y límites que la modificaron.
     evidence: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))
     issued_at: Mapped[datetime]
@@ -218,5 +222,70 @@ class Event(Base):
     data: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))
 
 
+class User(Base):
+    __tablename__ = "app_user"
+    __table_args__ = (CheckConstraint("role IN ('viewer', 'operator', 'admin')", name="role"),)
+    username: Mapped[str] = mapped_column(primary_key=True)
+    password_hash: Mapped[str]
+    role: Mapped[str]
+
+
+class EngineState(Base):
+    """Estado del motor. `ts` es también su latido: si envejece, el motor está parado."""
+
+    __tablename__ = "engine_state"
+    greenhouse_id: Mapped[int] = mapped_column(ForeignKey("greenhouse.id"), primary_key=True)
+    ts: Mapped[datetime]
+    cycle_id: Mapped[int | None]
+    data: Mapped[dict[str, Any]]
+
+
+class Alert(Base):
+    __tablename__ = "alert"
+    __table_args__ = (
+        CheckConstraint("severity IN ('info', 'warning', 'critical')", name="severity"),
+        # Una condición activa produce una sola alerta abierta.
+        Index(
+            "uq_alert_open", "greenhouse_id", "key", unique=True, postgresql_where=text("closed_at IS NULL")
+        ),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    greenhouse_id: Mapped[int] = mapped_column(ForeignKey("greenhouse.id"))
+    key: Mapped[str]
+    severity: Mapped[str]
+    message: Mapped[str]
+    opened_at: Mapped[datetime]
+    closed_at: Mapped[datetime | None]
+    acknowledged_by: Mapped[str | None]
+
+
+class Estimate(Base):
+    """Salidas de modelos sobre el estado actual. Separadas de las lecturas a propósito."""
+
+    __tablename__ = "estimate"
+    __table_args__ = (CheckConstraint("source IN ('estimated', 'predicted')", name="model_output"),)
+    greenhouse_id: Mapped[int] = mapped_column(ForeignKey("greenhouse.id"), primary_key=True)
+    quantity: Mapped[str] = mapped_column(primary_key=True)
+    ts: Mapped[datetime] = mapped_column(primary_key=True)
+    value: Mapped[float]
+    source: Mapped[str]
+    model_version: Mapped[str]
+
+
+class ResourceUsage(Base):
+    """Consumo por hora de todo el invernadero, según los contadores virtuales."""
+
+    __tablename__ = "resource_usage"
+    greenhouse_id: Mapped[int] = mapped_column(ForeignKey("greenhouse.id"), primary_key=True)
+    hour: Mapped[datetime] = mapped_column(primary_key=True)
+    irrigation_l: Mapped[float]
+    cooling_l: Mapped[float]
+    drainage_l: Mapped[float]
+    heat_kwh: Mapped[float]
+    fertiliser_g: Mapped[float]
+    #: kWh eléctricos por tipo de actuador.
+    electricity_kwh: Mapped[dict[str, Any]]
+
+
 #: Tablas que se convierten en hypertable cuando TimescaleDB está disponible.
-TIME_SERIES = ("sensor_reading", "actuator_state", "weather_observation")
+TIME_SERIES = ("sensor_reading", "actuator_state", "weather_observation", "estimate")

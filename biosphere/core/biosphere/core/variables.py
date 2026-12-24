@@ -29,14 +29,14 @@ class VariableSpec:
 
 
 VARIABLES: dict[Variable, VariableSpec] = {
-    Variable.AIR_TEMPERATURE: VariableSpec("Temperatura ambiental", "°C", -20, 60, 60),
-    Variable.RELATIVE_HUMIDITY: VariableSpec("Humedad relativa", "%", 0, 100, 60),
-    Variable.ILLUMINANCE: VariableSpec("Intensidad luminosa", "lux", 0, 150_000, 60),
-    Variable.PAR: VariableSpec("Radiación fotosintéticamente activa", "µmol/m²/s", 0, 2_500, 60),
-    Variable.CO2: VariableSpec("Concentración de CO2", "ppm", 0, 5_000, 60),
-    Variable.PH: VariableSpec("Acidez de la solución", "pH", 0, 14, 300),
-    Variable.EC: VariableSpec("Conductividad eléctrica", "mS/cm", 0, 20, 300),
-    Variable.SUBSTRATE_MOISTURE: VariableSpec("Contenido volumétrico de agua", "%", 0, 100, 300),
-    Variable.ROOT_TEMPERATURE: VariableSpec("Temperatura del sustrato", "°C", -10, 60, 300),
-    Variable.TANK_LEVEL: VariableSpec("Nivel del depósito", "%", 0, 100, 300),
+    Variable.AIR_TEMPERATURE: VariableSpec("Temperatura ambiental", "°C", -20, 60, 15),
+    Variable.RELATIVE_HUMIDITY: VariableSpec("Humedad relativa", "%", 0, 100, 15),
+    Variable.ILLUMINANCE: VariableSpec("Intensidad luminosa", "lux", 0, 150_000, 15),
+    Variable.PAR: VariableSpec("Radiación fotosintéticamente activa", "µmol/m²/s", 0, 2_500, 15),
+    Variable.CO2: VariableSpec("Concentración de CO2", "ppm", 0, 5_000, 15),
+    Variable.PH: VariableSpec("Acidez de la solución", "pH", 0, 14, 60),
+    Variable.EC: VariableSpec("Conductividad eléctrica", "mS/cm", 0, 20, 60),
+    Variable.SUBSTRATE_MOISTURE: VariableSpec("Contenido volumétrico de agua", "%", 0, 100, 60),
+    Variable.ROOT_TEMPERATURE: VariableSpec("Temperatura del sustrato", "°C", -10, 60, 60),
+    Variable.TANK_LEVEL: VariableSpec("Nivel del depósito", "%", 0, 100, 60),
 }

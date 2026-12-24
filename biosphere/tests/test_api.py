@@ -1,0 +1,289 @@
+"""API: sesión, permisos, órdenes y coherencia de lo que se publica."""
+
+from datetime import UTC, datetime
+
+import pytest
+from biosphere.backend.app import create_app
+from biosphere.backend.config import Settings
+from biosphere.backend.engine import GreenhouseRunner
+from biosphere.core.actuators import ActuatorType
+from biosphere.database.passwords import hash_password
+from biosphere.database.schema import Actuator, Greenhouse, User
+from biosphere.database.seed import seed
+from conftest import ROOT
+from fastapi.testclient import TestClient
+from sqlalchemy import Engine, delete, func, select
+from sqlalchemy.orm import Session
+
+pytestmark = pytest.mark.db
+NOW = datetime.now(UTC)
+PASSWORD = "contrasena-de-prueba"
+
+
+@pytest.fixture(scope="module")
+def prepared(engine: Engine) -> int:
+    with Session(engine) as session, session.begin():
+        seed(session, ROOT / "datasets/crops")
+        session.execute(delete(User))
+        for role in ("viewer", "operator", "admin"):
+            session.add(User(username=role, password_hash=hash_password(PASSWORD), role=role))
+        greenhouse_id = session.scalar(select(func.min(Greenhouse.id)))
+    with Session(engine, expire_on_commit=False) as session, session.begin():
+        runner = GreenhouseRunner(session, session.get_one(Greenhouse, greenhouse_id), NOW, history_days=1)
+        runner.advance(session, NOW)
+    assert greenhouse_id is not None
+    return int(greenhouse_id)
+
+
+@pytest.fixture(scope="module")
+def client(engine: Engine, prepared: int):  # type: ignore[no-untyped-def]
+    settings = Settings(
+        database_url=engine.url.render_as_string(hide_password=False),  # type: ignore[arg-type]
+        secret_key="clave-de-prueba-de-al-menos-32-caracteres",
+    )
+    with TestClient(create_app(settings)) as client:
+        yield client
+
+
+def _login(client: TestClient, role: str) -> None:
+    client.cookies.clear()
+    assert client.post("/api/v1/auth/login", json={"username": role, "password": PASSWORD}).status_code == 200
+
+
+def test_catalog_matches_the_sensors_installed(client: TestClient, prepared: int) -> None:
+    _login(client, "viewer")
+    variables = client.get("/api/v1/catalog/variables").json()
+    actuators = client.get("/api/v1/catalog/actuators").json()
+    snapshot = client.get(f"/api/v1/greenhouses/{prepared}/snapshot").json()
+    assert {v["id"] for v in variables} == {s["variable"] for s in snapshot["sensors"]}
+    assert {a["id"] for a in actuators} == {a["type"] for a in snapshot["actuators"]}
+
+
+def test_api_requires_a_session(client: TestClient, prepared: int) -> None:
+    client.cookies.clear()
+    assert client.get("/health").status_code == 200  # sondas abiertas
+    assert client.get("/ready").status_code == 200
+    for path in ("/api/v1/greenhouses", f"/api/v1/greenhouses/{prepared}/snapshot", "/api/v1/crops"):
+        assert client.get(path).status_code == 401, path
+    assert client.post("/api/v1/commands", json={"actuator_id": "x", "level": 1}).status_code == 401
+
+
+def test_login_rejects_a_wrong_password(client: TestClient) -> None:
+    client.cookies.clear()
+    response = client.post("/api/v1/auth/login", json={"username": "viewer", "password": "incorrecta"})
+    assert response.status_code == 401
+    assert "contraseña" in response.json()["detail"]
+    assert not client.cookies
+
+
+def test_session_cookie_is_not_readable_by_scripts(client: TestClient) -> None:
+    client.cookies.clear()
+    response = client.post("/api/v1/auth/login", json={"username": "viewer", "password": PASSWORD})
+    cookie = response.headers["set-cookie"].lower()
+    assert "httponly" in cookie
+    assert "samesite=strict" in cookie
+    assert client.get("/api/v1/auth/me").json() == {"username": "viewer", "role": "viewer"}
+
+
+def test_viewer_cannot_command_or_manage_users(client: TestClient, engine: Engine, prepared: int) -> None:
+    _login(client, "viewer")
+    with Session(engine) as session:
+        actuator = session.scalar(select(Actuator.id).where(Actuator.greenhouse_id == prepared))
+    forbidden = [
+        client.post("/api/v1/commands", json={"actuator_id": actuator, "level": 1.0}),
+        client.put(f"/api/v1/greenhouses/{prepared}/control/mode", json={"mode": "manual"}),
+        client.get("/api/v1/users"),
+        client.patch(f"/api/v1/sensors/{actuator}", json={"enabled": False}),
+    ]
+    assert [r.status_code for r in forbidden] == [403, 403, 403, 403]
+
+
+def test_snapshot_describes_the_greenhouse(client: TestClient, prepared: int) -> None:
+    _login(client, "viewer")
+    body = client.get(f"/api/v1/greenhouses/{prepared}/snapshot").json()
+    assert len(body["sensors"]) == 10
+    assert len(body["actuators"]) == 8
+    assert body["cycle"]["day"] >= 0
+    assert body["model_version"]
+    measured = [s for s in body["sensors"] if s["value"] is not None]
+    assert measured and all(s["source"] == "simulated" for s in measured)
+    assert body["estimates"]["biomass"] > 0
+    assert body["weather"]["provider"] == "sintético"
+
+
+def test_series_and_estimates_are_separated(client: TestClient, prepared: int) -> None:
+    _login(client, "viewer")
+    measurements = client.get(
+        f"/api/v1/greenhouses/{prepared}/series", params={"variable": "air_temperature", "hours": 24}
+    ).json()
+    estimates = client.get(
+        f"/api/v1/greenhouses/{prepared}/estimates", params={"quantity": "biomass", "hours": 24}
+    ).json()
+    assert measurements["source"] == "simulated" and measurements["points"]
+    assert estimates["source"] == "estimated" and estimates["points"]
+    assert (
+        client.get(f"/api/v1/greenhouses/{prepared}/estimates", params={"quantity": "magia"}).status_code
+        == 404
+    )
+
+
+def test_manual_command_is_refused_in_automatic_mode(
+    client: TestClient, engine: Engine, prepared: int
+) -> None:
+    _login(client, "operator")
+    client.put(f"/api/v1/greenhouses/{prepared}/control/mode", json={"mode": "automatic"})
+    with Session(engine) as session:
+        actuator = session.scalar(select(Actuator.id).where(Actuator.greenhouse_id == prepared))
+    response = client.post("/api/v1/commands", json={"actuator_id": actuator, "level": 1.0})
+    assert response.status_code == 409
+    assert "automático" in response.json()["detail"]
+
+
+def test_manual_command_is_queued_for_the_engine(client: TestClient, engine: Engine, prepared: int) -> None:
+    _login(client, "operator")
+    client.put(f"/api/v1/greenhouses/{prepared}/control/mode", json={"mode": "manual"})
+    with Session(engine) as session:
+        actuator = session.scalar(
+            select(Actuator.id).where(
+                Actuator.greenhouse_id == prepared, Actuator.type == ActuatorType.FAN.value
+            )
+        )
+    created = client.post("/api/v1/commands", json={"actuator_id": actuator, "level": 0.5})
+    assert created.status_code == 202
+    body = created.json()
+    # La API no actúa: deja la orden pendiente y es el motor quien la ejecuta
+    assert body["status"] == "pending" and body["applied_level"] is None
+    assert body["username"] == "operator"
+    assert client.get(f"/api/v1/commands/{body['id']}").json()["status"] == "pending"
+    client.put(f"/api/v1/greenhouses/{prepared}/control/mode", json={"mode": "automatic"})
+
+
+def test_control_settings_are_validated(client: TestClient, prepared: int) -> None:
+    _login(client, "operator")
+    settings = client.get(f"/api/v1/greenhouses/{prepared}/control").json()["settings"]
+    assert client.put(f"/api/v1/greenhouses/{prepared}/control/settings", json=settings).status_code == 200
+    bad = client.put(
+        f"/api/v1/greenhouses/{prepared}/control/settings", json=settings | {"heating_offset": 50}
+    )
+    assert bad.status_code == 422
+
+
+def test_unknown_greenhouse_is_not_found(client: TestClient) -> None:
+    _login(client, "viewer")
+    assert client.get("/api/v1/greenhouses/999/snapshot").status_code == 404
+
+
+def test_recommendations_carry_their_evidence(client: TestClient, prepared: int) -> None:
+    _login(client, "viewer")
+    for item in client.get(f"/api/v1/greenhouses/{prepared}/recommendations").json():
+        assert item["evidence"] and item["action"] and item["impact"]
+        assert item["priority"] in {"high", "medium", "low"}
+        assert item["confidence_reason"]
+
+
+def test_models_declare_what_is_pending(client: TestClient) -> None:
+    _login(client, "viewer")
+    cards = client.get("/api/v1/models").json()
+    assert {c["status"] for c in cards} == {"active", "pending"}
+    for card in cards:
+        assert (card["version"] is None) == (card["status"] == "pending")
+        assert card["validation"] and card["limitations"]
+
+
+def test_projection_is_labelled_as_a_prediction(client: TestClient, prepared: int) -> None:
+    _login(client, "viewer")
+    body = client.get(f"/api/v1/greenhouses/{prepared}/projection").json()
+    assert body["source"] == "predicted"
+    assert body["limitations"]
+    assert body["biomass"][0]["low"] <= body["biomass"][0]["median"] <= body["biomass"][0]["high"]
+    assert body["fresh_yield"]["median"] > 0
+    assert datetime.fromisoformat(body["harvest_on"]) > datetime.fromisoformat(body["issued_at"])
+
+
+def test_twin_compares_two_scenarios(client: TestClient) -> None:
+    _login(client, "viewer")
+    scenarios = [
+        {"strategy": "conventional", "outdoor_temperature": 28},
+        {"strategy": "automatic", "outdoor_temperature": 28},
+    ]
+    body = client.post("/api/v1/twin", json={"crop": "lettuce", "days": 1, "scenarios": scenarios}).json()
+    assert len(body) == 2
+    assert all(run["points"] for run in body)
+    conventional, automatic = body
+    # No se da por supuesto que el control automático gane: eso depende del clima y se compara
+    # en el gemelo. Aquí solo se comprueba que ambos escenarios son simulaciones completas.
+    assert automatic["totals"] != conventional["totals"]
+    assert automatic["totals"]["growth_g"] > 0
+    assert all(run["cost"] > 0 and run["min_temperature"] <= run["max_temperature"] for run in body)
+    assert (
+        client.post("/api/v1/twin", json={"crop": "lettuce", "days": 3, "scenarios": scenarios}).status_code
+        == 422
+    )  # solo 1, 7 o 30 días
+
+
+def test_optimisation_explains_its_ranking(client: TestClient, prepared: int) -> None:
+    _login(client, "operator")
+    strategies = client.post(f"/api/v1/greenhouses/{prepared}/optimise", json={}).json()
+    assert len(strategies) >= 6
+    assert strategies == sorted(strategies, key=lambda s: s["objective"])
+    for strategy in strategies:
+        assert strategy["explanation"] and strategy["name"]
+        assert strategy["objective"] == pytest.approx(
+            strategy["cost"] + strategy["stress_penalty"] + strategy["growth_penalty"]
+        )
+
+
+def test_cycle_can_be_closed_with_a_measured_yield(client: TestClient, engine: Engine) -> None:
+    _login(client, "operator")
+    with Session(engine) as session:
+        greenhouse = session.scalar(select(func.max(Greenhouse.id)))
+    closed = client.post(f"/api/v1/greenhouses/{greenhouse}/cycles/close", json={"measured_yield_kg_m2": 4.2})
+    assert closed.status_code == 200
+    assert closed.json()["measured_yield_kg_m2"] == 4.2
+    assert client.post(f"/api/v1/greenhouses/{greenhouse}/cycles/close", json={}).status_code == 409
+    started = client.post(
+        f"/api/v1/greenhouses/{greenhouse}/cycles", json={"crop": "lettuce", "plants_per_m2": 16}
+    )
+    assert started.status_code == 201 and started.json()["day"] == 0
+
+
+def test_admin_manages_users_and_devices(client: TestClient, engine: Engine, prepared: int) -> None:
+    _login(client, "admin")
+    with Session(engine) as session:
+        sensor = session.scalar(select(Actuator.id).where(Actuator.greenhouse_id == prepared))
+    assert client.patch(f"/api/v1/actuators/{sensor}", json={"enabled": False}).status_code == 204
+    assert client.patch(f"/api/v1/actuators/{sensor}", json={"enabled": True}).status_code == 204
+    created = client.post(
+        "/api/v1/users", json={"username": "nuevo", "password": "una-clave-larga", "role": "viewer"}
+    )
+    assert created.status_code == 201
+    assert (
+        client.post(
+            "/api/v1/users", json={"username": "nuevo", "password": "una-clave-larga", "role": "viewer"}
+        ).status_code
+        == 409
+    )
+    assert (
+        client.post(
+            "/api/v1/users", json={"username": "corto", "password": "corta", "role": "viewer"}
+        ).status_code
+        == 422
+    )
+    assert client.delete("/api/v1/users/admin").status_code == 409  # no se puede borrar a sí mismo
+    assert client.delete("/api/v1/users/nuevo").status_code == 204
+
+
+def test_csv_export_declares_provenance(client: TestClient, prepared: int) -> None:
+    _login(client, "viewer")
+    response = client.get(f"/api/v1/greenhouses/{prepared}/export.csv", params={"days": 1})
+    lines = response.text.splitlines()
+    assert response.headers["content-type"].startswith("text/csv")
+    assert lines[0].split(",")[-1] == "procedencia"
+    assert len(lines) > 100
+    assert all(line.endswith("simulated") for line in lines[1:10])
+
+
+def test_logout_closes_the_session(client: TestClient) -> None:
+    _login(client, "viewer")
+    assert client.post("/api/v1/auth/logout").status_code == 204
+    assert client.get("/api/v1/auth/me").status_code == 401

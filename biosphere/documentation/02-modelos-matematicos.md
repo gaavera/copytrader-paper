@@ -1,6 +1,7 @@
 # Modelos matemáticos iniciales
 
-Diseño que implementarán las Fases 2 y 5. Todo por **m² de suelo** y en SI, salvo que se indique. Los valores numéricos son de **demostración** excepto los que llevan cita.
+Implementado en [`models/`](../models/biosphere/models/), salvo lo que se indica como pendiente de
+la Fase 5 (calibración).  Todo por **m² de suelo** y en SI, salvo que se indique. Los valores numéricos son de **demostración** excepto los que llevan cita.
 
 Clasificación: **[E]** modelo establecido, **[A]** aproximación matemática, **[H]** hipótesis propia por contrastar.
 
@@ -15,6 +16,8 @@ Clasificación: **[E]** modelo establecido, **[A]** aproximación matemática, *
 | Agua en el sustrato | $W$ | L/m² |
 | Sales disueltas | $S$ | (mS/cm)·L/m² |
 | Biomasa seca | $B$ | kg/m² |
+| pH del sustrato | $pH$ | — |
+| Agua del depósito | $V_d$ | L |
 
 Entradas: niveles de los actuadores (0 a 1). Perturbaciones: temperatura, humedad, radiación $I$ y viento exteriores. Los sensores no ven el estado: ven el estado más ruido, deriva y fallos, y el controlador solo recibe eso.
 
@@ -108,9 +111,25 @@ Son **índices de riesgo ambiental de 0 a 1, no diagnósticos**.
 - **Hídrico:** $1-K_s$ acumulado.
 - **Fúngico:** modelo de infección de [MAGAREY-2005], que combina temperatura cardinal y horas de humectación. Sin sensor de hoja mojada, se aproxima por HR > 90 % [A]. Para *Botrytis* en tomate, óptimo de 18 a 23 °C y de 4 a 6 h de agua libre [NCSU-BOTRYTIS]; otras guías dan 2 o 3 h, así que se tratará como rango.
 
+## 8 bis. Lámparas y depósito (implementados)
+
+Las lámparas aportan PAR y calor: $I_{PAR}\,[\mu mol/m^2 s] = \eta\,u_{luz}\,P$ y, a la vez, un término
+de calor sensible proporcional a la potencia eléctrica consumida. El control no persigue una
+irradiancia instantánea sino la **integral diaria de luz**: acumula el PAR recibido desde el amanecer
+y enciende solo si, al ritmo actual, no se alcanzará el objetivo del cultivo [PURDUE-HO238].
+
+El depósito es un estado más: el riego lo vacía y el supervisor bloquea el riego por debajo del 10 %.
+Sin esta restricción el modelo regaría con agua inexistente, que es el tipo de incoherencia que hace
+inútil a un gemelo.
+
+El índice fúngico es un estado con memoria: sube mientras las condiciones son favorables y baja más
+despacio cuando dejan de serlo, saturando en 1. No es un diagnóstico: es un acumulador de horas de
+riesgo.
+
 ## 9. Método numérico y comprobación
 
-RK4 con paso de 60 s y entradas constantes dentro del paso. La constante de tiempo más corta es la del vapor: $h/g\approx 50$ s a 70 renovaciones/h, y RK4 es estable hasta unas 2,8 veces ese valor.
+RK4 con paso de 60 s y entradas constantes dentro del paso. El integrador **rechaza** un paso mayor
+que el límite de estabilidad en lugar de devolver un número sin sentido. La constante de tiempo más corta es la del vapor: $h/g\approx 50$ s a 70 renovaciones/h, y RK4 es estable hasta unas 2,8 veces ese valor.
 
 [`validacion/comprobacion_diseno.py`](validacion/comprobacion_diseno.py) ejecuta estas ecuaciones 7 días con un tiempo sintético de verano e invierno (sin lámparas, inyección de CO2, $K_n$, pH ni enfermedades, que quedan para las Fases 2 y 5):
 

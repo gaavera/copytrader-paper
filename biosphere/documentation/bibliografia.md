@@ -35,6 +35,46 @@
 - **[ALBERTA-PIMIENTO]** Government of Alberta. [Production of sweet bell peppers](https://www.alberta.ca/production-of-sweet-bell-peppers). *Valor*.
 - **[NCSU-BOTRYTIS]** NC State Extension. [Botrytis gray mold of tomato](https://content.ces.ncsu.edu/botrytis-gray-mold-of-tomato). *Valor*.
 
+## Visión artificial y teledetección
+
+- **[NOYAN-2022]** Noyan, M. A. (2022). Uncovering bias in the PlantVillage dataset. *arXiv* 2206.04374. [Texto](https://arxiv.org/abs/2206.04374). *Valor*: 49,0 % de acierto entrenando con 8 píxeles de fondo (azar, 2,6 %) y caída de 99 % a 31 % descrita por Mohanty et al. al cambiar de conjunto. Preprint no revisado por pares.
+- **[AHMAD-2023]** Ahmad, A., Saraswat, D., El Gamal, A. et al. (2023). Performance of deep learning models for classifying and detecting common weeds and diseases [generalización entre conjuntos]. *IEEE Access*. [Ficha](https://doaj.org/article/e81741e8485f44b0b4f4ef55b92c95d0). *Valor*: 81,6 % de generalización con fondo eliminado; 77,5-80,3 % al mezclar PlantVillage con imágenes de campo.
+- **[AGC-LETTUCE-2021]** 3rd Autonomous Greenhouse Challenge: Online Challenge Lettuce Images (2021). 4TU.ResearchData. doi:10.4121/15023088.v1. Licencia CC BY 4.0. 388 imágenes RGB y 388 de profundidad con un JSON de verdad de campo. *Existencia*: no se ha comprobado qué contiene el JSON.
+- **[AGC-LETTUCE-2022]** 3rd Autonomous Greenhouse Challenge: Time-series data on realized climate with annotated crop lettuce-images (2022). 4TU.ResearchData. doi:10.4121/21960932.v1. Unos 45 GB. *Existencia*.
+- **[PALMITESSA-2021]** Palmitessa, O. D., Prinzenberg, A. E., Kaiser, E., Heuvelink, E. (2021). LED and HPS supplementary light differentially affect gas exchange in tomato leaves. *Frontiers in Plant Science*. doi:10.3389/fpls.2021.734944. *Valor*: CWSI e IG por termografía correlacionan con la conductancia estomática medida.
+- **[NDVI-LOWCOST]** Zhang, L. et al. (2020). Precise estimation of NDVI with a simple NIR-sensitive RGB camera and machine learning methods for corn plants. *Sensors*. [Texto](https://pmc.ncbi.nlm.nih.gov/articles/PMC7308988). *Valor*: cámara de 70-85 dólares validada frente a una hiperespectral en maíz.
+- **[NDVI-CALIBRACION]** Nhamo, L. et al. (2023). Development of an accurate low-cost NDVI imaging system for assessing plant health. *Plant Methods*. doi:10.1186/s13007-023-00981-8. *Valor*: la calibración radiométrica con patrones de reflectancia es imprescindible por la respuesta no lineal de las cámaras.
+
+## Bioprocesos y modelización microbiana
+
+- **[MONOD-1949]** Monod, J. (1949). The growth of bacterial cultures. *Annual Review of Microbiology*, 3, 371-394. *Existencia*: origen de μ = μmax·S/(Ks+S).
+- **[VANTRIET-1979]** Van't Riet, K. (1979). Review of measuring methods and results in nonviscous gas-liquid mass transfer in stirred vessels. *Ind. Eng. Chem. Process Des. Dev.*, 18(3), 357-364. *Valor* citado en terceros: kLa = 0,026·(Us)^0,5·(P/V)^0,4 en agua, con un 40 % de error y validez entre 500 y 10 000 W/m³. No verificado en el original.
+- **[GARCIAOCHOA-2010]** García-Ochoa, F., Gómez, E., Santos, V. E., Merchuk, J. C. (2010). Oxygen uptake rate in microbial processes: an overview. *Biochemical Engineering Journal*, 49(3), 289-307. *Existencia*.
+- **[KOVAROVA-1998]** Kovárová-Kovar, K., Egli, T. (1998). Growth kinetics of suspended microbial cells. *Microbiology and Molecular Biology Reviews*, 62(3), 646-666. *Valor*: advierte de la enorme dispersión entre valores publicados de μmax y Ks.
+
+## Control avanzado, predicción y asimilación
+
+- **[BERSANI-2021]** Bersani, C. et al. (2021). Model predictive control versus traditional relay control in a high energy efficiency greenhouse. *Energies*, 14, 202. [Texto](https://iris.polito.it/bitstream/11583/2859378/1/energies-14-00202.pdf). *Existencia*: no se ha encontrado en los extractos una cifra de ahorro medida.
+- **[REN-2022]** Ren, J. (2022). *Managing energy in greenhouses with economic model predictive control*. Universidad de Pretoria. [Texto](https://repository.up.ac.za/bitstream/handle/2263/91357/Ren_Managing_2022.pdf). *Existencia*: aparece un 29 % de reducción de coste sin que el extracto permita ver frente a qué.
+- **[GONG-2021]** Gong, L. et al. (2021). Deep learning based prediction on greenhouse crop yield combined TCN and RNN. *Sensors*, 21(13). [Texto](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC8271501/). *Existencia*.
+- **[GONG-2022]** Gong, L. et al. (2022). Fusion of a mechanistic model (TOMGRO) with CNN-RNN for tomato yield prediction. *Horticulturae*. [Ficha](https://doaj.org/article/046594dc207e45ff8d85965d313d8b00). *Valor*: la fusión mejora el RMSE frente a cada modelo por separado.
+- **[ECB-CHERRY]** *Environmental Control in Biology*, 62(2). Predicción semanal de cosecha de tomate cherry con bosques aleatorios a partir de fotosíntesis y transpiración de planta entera. [Ficha](https://www.jstage.jst.go.jp/article/ecb/62/2/62_29/_article). *Valor*: nRMSE próximo al 9,8 %.
+- **[ENKF-TOMGRO]** Asimilación de datos con filtro de Kalman de conjunto sobre TOMGRO reducido en tomate de invernadero. *Engenharia Agrícola* (SciELO). [Ficha](https://scielo.br/j/eagri/a/pGSVDdC9LJbZwJ4fc9FVTgy/?lang=en). *Valor*: el sesgo del modelo puede empeorar el resultado aunque las observaciones sean buenas.
+- **[WUR-KALMAN]** Performance of extended and unscented Kalman filters for state and parameter estimation of a greenhouse climate model. Wageningen. [Ficha](https://research.wur.nl/en/publications/performance-of-extended-and-unscented-kalman-filters-for-state-an). *Existencia*.
+
+## Método experimental y nutrición
+
+- **[HURLBERT-1984]** Hurlbert, S. H. (1984). Pseudoreplication and the design of ecological field experiments. *Ecological Monographs*, 54(2), 187-211. [Texto](https://biomedical-sciences.ed.ac.uk/sites/default/files/2024-08/Hurlbert%20article%201984.pdf). *Valor*: define unidad experimental frente a submuestra.
+- **[CAMARAS-2015]** Revisión sobre efectos de cámara y replicación en experimentos en ambiente controlado. [Texto](https://pmc.ncbi.nlm.nih.gov/articles/PMC4578792). *Valor*: la cámara o compartimento es la unidad experimental; las plantas de dentro son seudorréplicas.
+- **[PLANTMETHODS-2019]** Diseño de experimentos en invernadero: bloques en posición fija frente a rotación de macetas. *Plant Methods*. doi:10.1186/s13007-019-0527-4. *Valor*: bloquear en posición fija resultó más eficiente que recolocar.
+- **[ISE-REVIEW]** Revisión del uso de electrodos selectivos de iones en monitorización hidropónica. [Texto](https://pmc.ncbi.nlm.nih.gov/articles/PMC6960818). *Valor*: errores menores de 10 mg/L con membranas de PVC y calibración regular.
+- **[ISE-STANDARD]** Determinación simultánea de potasio y nitrato en disolución nutritiva por adición estándar (2021). *Analytical Methods*. doi:10.1039/D1AY00956G. *Existencia*.
+
+## Plan de estudios
+
+- **[UPC-GESB]** Universitat Politècnica de Catalunya. *Grau en Enginyeria de Sistemes Biològics* (EEABB, Castelldefels), 240 ECTS. [Ficha del grado](https://www.upc.edu/grau/fitxa_grau.php?id_estudi=178) y [plan en la EEABB](https://eeabb.upc.edu/ca/estudis/enginyeria-de-sistemes-biologics). *Valor*: cuatrimestres 3 a 5 comprobados (estadística, geomática, hidráulica, sistemas energéticos; bioquímica, circuitos, microbiología, transferencia de calor; bioinstrumentación y control, bioreactores, bioremediación, genómica, transferencia de materia). La ficha oficial incluye además asignaturas más recientes, como análisis y visualización de datos.
+- **[UPC-BREA]** UPC. *Guía docente 390336: Biorreactores*, Grado en Ingeniería de Sistemas Biológicos. [Guía](https://www.upc.edu/content/grau/guiadocent/pdf/esp/390336). *Existencia*.
+
 ## Datos
 
 - **[AGC-2019]** Autonomous Greenhouse Challenge, Second Edition (2019). 4TU.ResearchData. doi:10.4121/uuid:88d22c60-21b3-4ea8-90db-20249a5be2a7. Licencia CC0. Seis compartimentos de tomate cherry durante seis meses: clima, riego, actuadores, consumos y cosecha. Todavía no descargado.

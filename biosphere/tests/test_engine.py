@@ -1,0 +1,204 @@
+"""El motor de control sobre una base de datos real: histórico, modos y persistencia."""
+
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from biosphere.backend.engine import GreenhouseRunner, run_once
+from biosphere.core.actuators import ActuatorType, ControlMode
+from biosphere.core.provenance import Provenance, Quality
+from biosphere.database.schema import (
+    Actuator,
+    ActuatorCommand,
+    ActuatorState,
+    CommandStatus,
+    EngineState,
+    Estimate,
+    Greenhouse,
+    ResourceUsage,
+    Sensor,
+    SensorReading,
+    WeatherObservation,
+)
+from biosphere.database.seed import seed
+from conftest import ROOT
+from sqlalchemy import Engine, delete, func, select
+from sqlalchemy.orm import Session
+
+pytestmark = pytest.mark.db
+START = datetime(2026, 5, 20, 9, 0, tzinfo=UTC)
+
+
+@pytest.fixture
+def prepared(engine: Engine) -> int:
+    """Un invernadero recién sembrado, sin histórico ni estado del motor."""
+    with Session(engine) as session, session.begin():
+        seed(session, ROOT / "datasets/crops")
+        session.execute(delete(SensorReading))
+        session.execute(delete(ActuatorCommand))
+        session.execute(delete(EngineState))
+        session.execute(delete(Estimate))
+        session.execute(delete(ResourceUsage))
+        session.execute(delete(WeatherObservation))
+        session.execute(delete(ActuatorState))
+        greenhouse_id = session.scalar(select(func.min(Greenhouse.id)))
+        session.get_one(Greenhouse, greenhouse_id).control_mode = ControlMode.AUTOMATIC.value
+    assert greenhouse_id is not None
+    return int(greenhouse_id)
+
+
+def _advance(
+    engine: Engine, greenhouse_id: int, runners: dict[int, GreenhouseRunner], until: datetime
+) -> None:
+    with Session(engine, expire_on_commit=False) as session, session.begin():
+        runner = runners.get(greenhouse_id)
+        if runner is None:
+            runner = GreenhouseRunner(
+                session, session.get_one(Greenhouse, greenhouse_id), until, history_days=1
+            )
+        else:
+            runner.refresh(session)
+        runner.advance(session, until)
+    runners[greenhouse_id] = runner
+
+
+def test_first_run_builds_history_and_state(engine: Engine, prepared: int) -> None:
+    runners: dict[int, GreenhouseRunner] = {}
+    _advance(engine, prepared, runners, START)
+    with Session(engine) as session:
+        readings = session.execute(
+            select(Sensor.variable, func.count(), func.min(SensorReading.ts), func.max(SensorReading.ts))
+            .join(SensorReading)
+            .where(Sensor.greenhouse_id == prepared)
+            .group_by(Sensor.variable)
+        ).all()
+        state = session.get(EngineState, prepared)
+        quality = session.execute(
+            select(SensorReading.quality, SensorReading.source)
+            .join(Sensor)
+            .where(Sensor.greenhouse_id == prepared)
+        ).all()
+    assert len(readings) == 10
+    for _, count, first, last in readings:
+        assert count > 100  # un día completo a intervalos de cinco minutos
+        assert last - first > timedelta(hours=20)
+        assert last <= START
+    assert state is not None and state.ts == START
+    assert set(state.data["levels"]) == {a.value for a in ActuatorType}
+    assert all(source == Provenance.SIMULATED.value for _, source in quality)
+    assert {q for q, _ in quality} <= {x.value for x in Quality}
+
+
+def test_resuming_continues_from_the_saved_state(engine: Engine, prepared: int) -> None:
+    runners: dict[int, GreenhouseRunner] = {}
+    _advance(engine, prepared, runners, START)
+    with Session(engine) as session:
+        before = session.get_one(EngineState, prepared).data["state"]
+    # Un proceso nuevo: solo puede continuar a partir de lo guardado
+    _advance(engine, prepared, {}, START + timedelta(minutes=30))
+    with Session(engine) as session:
+        state = session.get_one(EngineState, prepared)
+        gap = session.scalar(
+            select(func.count())
+            .select_from(SensorReading)
+            .join(Sensor)
+            .where(Sensor.greenhouse_id == prepared, SensorReading.ts > START)
+        )
+    assert state.ts == START + timedelta(minutes=30)
+    assert state.data["state"]["biomass"] > before["biomass"]
+    assert gap and gap > 0  # el hueco se rellena, no se pierde
+
+
+def test_estimates_are_never_stored_as_measurements(engine: Engine, prepared: int) -> None:
+    _advance(engine, prepared, {}, START)
+    with Session(engine) as session:
+        sources = set(
+            session.scalars(select(Estimate.source).where(Estimate.greenhouse_id == prepared)).all()
+        )
+        quantities = set(
+            session.scalars(select(Estimate.quantity).where(Estimate.greenhouse_id == prepared)).all()
+        )
+    assert sources == {Provenance.ESTIMATED.value}
+    assert {"biomass", "leaf_area_index", "transpiration", "water_stress"} <= quantities
+
+
+def test_resource_usage_is_accounted_hourly(engine: Engine, prepared: int) -> None:
+    _advance(engine, prepared, {}, START)
+    with Session(engine) as session:
+        rows = session.scalars(
+            select(ResourceUsage).where(ResourceUsage.greenhouse_id == prepared).order_by(ResourceUsage.hour)
+        ).all()
+    assert len(rows) > 20
+    assert all(r.irrigation_l >= 0 and r.heat_kwh >= 0 for r in rows)
+    assert sum(r.irrigation_l for r in rows) > 0
+    assert {a.value for a in ActuatorType} == set(rows[0].electricity_kwh)
+
+
+def test_manual_command_is_applied_and_automatic_control_is_not(engine: Engine, prepared: int) -> None:
+    runners: dict[int, GreenhouseRunner] = {}
+    _advance(engine, prepared, runners, START)
+    with Session(engine) as session, session.begin():
+        session.get_one(Greenhouse, prepared).control_mode = ControlMode.MANUAL.value
+        actuator = session.scalar(
+            select(Actuator.id).where(
+                Actuator.greenhouse_id == prepared, Actuator.type == ActuatorType.FAN.value
+            )
+        )
+        session.add(
+            ActuatorCommand(
+                actuator_id=actuator, origin="user", status=CommandStatus.PENDING.value, requested_level=1.0,
+                reason="prueba", username="tester", issued_at=START, expires_at=START + timedelta(minutes=5),
+            )
+        )  # fmt: skip
+    _advance(engine, prepared, runners, START + timedelta(minutes=2))
+    with Session(engine) as session:
+        command = session.scalar(select(ActuatorCommand).where(ActuatorCommand.username == "tester"))
+        state = session.get_one(EngineState, prepared)
+    assert command is not None
+    assert command.status == CommandStatus.APPLIED.value
+    assert command.applied_level == 1.0
+    assert state.data["levels"][ActuatorType.FAN.value] == 1.0
+    # En manual el ventilador se queda donde lo dejó el usuario
+    _advance(engine, prepared, runners, START + timedelta(minutes=20))
+    with Session(engine) as session:
+        assert session.get_one(EngineState, prepared).data["levels"][ActuatorType.FAN.value] == 1.0
+
+
+def test_assisted_mode_proposes_without_acting(engine: Engine, prepared: int) -> None:
+    runners: dict[int, GreenhouseRunner] = {}
+    _advance(engine, prepared, runners, START)
+    with Session(engine) as session, session.begin():
+        # Primero se deja un equipo encendido a mano, para que el controlador quiera cambiarlo
+        greenhouse = session.get_one(Greenhouse, prepared)
+        greenhouse.control_mode = ControlMode.MANUAL.value
+        actuator = session.scalar(
+            select(Actuator.id).where(
+                Actuator.greenhouse_id == prepared, Actuator.type == ActuatorType.FAN.value
+            )
+        )
+        session.add(
+            ActuatorCommand(
+                actuator_id=actuator, origin="user", status=CommandStatus.PENDING.value, requested_level=1.0,
+                reason="prueba", username="tester", issued_at=START, expires_at=START + timedelta(minutes=5),
+            )
+        )  # fmt: skip
+    _advance(engine, prepared, runners, START + timedelta(minutes=1))
+    with Session(engine) as session, session.begin():
+        session.get_one(Greenhouse, prepared).control_mode = ControlMode.ASSISTED.value
+        session.execute(delete(ActuatorCommand))
+    _advance(engine, prepared, runners, START + timedelta(minutes=10))
+    with Session(engine) as session:
+        commands = session.scalars(
+            select(ActuatorCommand).join(Actuator).where(Actuator.greenhouse_id == prepared)
+        ).all()
+    assert commands
+    assert all(c.status == CommandStatus.PROPOSED.value for c in commands)
+    assert all(c.applied_level is None for c in commands)
+
+
+def test_run_once_handles_every_greenhouse(engine: Engine, prepared: int) -> None:
+    runners: dict[int, GreenhouseRunner] = {}
+    run_once(engine, runners, START, history_days=1)
+    with Session(engine) as session:
+        expected = set(session.scalars(select(Greenhouse.id)))
+        stored = set(session.scalars(select(EngineState.greenhouse_id)))
+    assert runners.keys() == expected == stored

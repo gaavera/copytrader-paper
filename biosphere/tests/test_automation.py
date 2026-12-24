@@ -1,0 +1,266 @@
+"""Controlador, supervisor de seguridad, calidad de lecturas y recomendaciones."""
+
+from datetime import UTC, datetime
+
+import pytest
+from biosphere.automation.advice import Recommendation, recommend
+from biosphere.automation.controller import Controller, Outside
+from biosphere.automation.safety import MAX_DAILY_IRRIGATION, SafetyContext, supervise
+from biosphere.automation.settings import ControlSettings, Setpoints
+from biosphere.core.actuators import ActuatorType as A
+from biosphere.core.crops import CropProfile
+from biosphere.core.provenance import Quality
+from biosphere.core.variables import Variable as V
+from biosphere.iot.quality import QualityMonitor
+from biosphere.models.greenhouse import Structure
+from conftest import ROOT
+from yaml import safe_load
+
+STRUCTURE = Structure()
+NOON = datetime(2026, 6, 1, 13, 0, tzinfo=UTC)
+NIGHT = datetime(2026, 6, 1, 3, 0, tzinfo=UTC)
+SUNNY = Outside(temperature=22.0, humidity=55.0, radiation=600.0, wind=2.0)
+IDLE = dict.fromkeys(A, 0.0)
+
+
+@pytest.fixture(scope="module")
+def tomato() -> CropProfile:
+    return CropProfile.model_validate(safe_load((ROOT / "datasets/crops/tomato.yaml").read_text("utf-8")))
+
+
+@pytest.fixture
+def setpoints(tomato: CropProfile) -> Setpoints:
+    return Setpoints.derive(tomato, ControlSettings(), STRUCTURE.container_capacity, STRUCTURE.wilting_point)
+
+
+def _values(**changes: float | None) -> dict[V, float | None]:
+    base: dict[V, float | None] = {
+        V.AIR_TEMPERATURE: 22.0, V.RELATIVE_HUMIDITY: 65.0, V.ROOT_TEMPERATURE: 20.0, V.CO2: 420.0,
+        V.PAR: 400.0, V.ILLUMINANCE: 20000.0, V.SUBSTRATE_MOISTURE: 60.0, V.EC: 3.0, V.PH: 6.0,
+        V.TANK_LEVEL: 80.0,
+    }  # fmt: skip
+    return base | {V[name]: value for name, value in changes.items()}
+
+
+def _context(setpoints: Setpoints, values: dict[V, float | None], **changes: object) -> SafetyContext:
+    defaults: dict[str, object] = {
+        "values": values, "outside": SUNNY, "setpoints": setpoints, "current": IDLE,
+        "seconds_in_state": dict.fromkeys(A, 86400.0), "irrigated_today": 0.0,
+    }  # fmt: skip
+    return SafetyContext(**(defaults | changes))  # type: ignore[arg-type]
+
+
+# --- controlador ---------------------------------------------------------------------------
+
+
+def test_cold_greenhouse_is_heated(setpoints: Setpoints) -> None:
+    controller = Controller(setpoints, ControlSettings())
+    decisions = controller.decide(NIGHT, _values(AIR_TEMPERATURE=10.0), SUNNY, IDLE, 60)
+    assert decisions[A.HEATING].level > 0
+    assert decisions[A.WINDOW].level == 0
+
+
+def test_hot_greenhouse_is_ventilated_only_when_outside_is_cooler(setpoints: Setpoints) -> None:
+    values = _values(AIR_TEMPERATURE=30.0)
+    cool = Controller(setpoints, ControlSettings()).decide(NOON, values, SUNNY, IDLE, 60)
+    hot_outside = Outside(temperature=34.0, humidity=30.0, radiation=800.0, wind=2.0)
+    warm = Controller(setpoints, ControlSettings()).decide(NOON, values, hot_outside, IDLE, 60)
+    assert cool[A.WINDOW].level > 0
+    assert warm[A.WINDOW].level == 0
+    assert "no enfría" in warm[A.WINDOW].reason
+
+
+def test_irrigation_has_hysteresis(setpoints: Setpoints) -> None:
+    controller = Controller(setpoints, ControlSettings())
+    dry = _values(SUBSTRATE_MOISTURE=setpoints.moisture_start - 2)
+    assert controller.decide(NOON, dry, SUNNY, IDLE, 60)[A.IRRIGATION].level == 1
+    middle = _values(SUBSTRATE_MOISTURE=(setpoints.moisture_start + setpoints.moisture_stop) / 2)
+    assert controller.decide(NOON, middle, SUNNY, IDLE, 60)[A.IRRIGATION].level == 1
+    wet = _values(SUBSTRATE_MOISTURE=setpoints.moisture_stop + 1)
+    assert controller.decide(NOON, wet, SUNNY, IDLE, 60)[A.IRRIGATION].level == 0
+
+
+def test_humid_night_opens_window_without_chattering(setpoints: Setpoints) -> None:
+    """Al rondar el límite de humedad la ventana no debe abrirse y cerrarse cada paso."""
+    controller = Controller(setpoints, ControlSettings())
+    levels, switches = dict(IDLE), 0
+    for i in range(40):
+        humidity = setpoints.humidity_max + (5 if i % 2 else 1)
+        decision = controller.decide(
+            NIGHT, _values(AIR_TEMPERATURE=15.0, RELATIVE_HUMIDITY=humidity), SUNNY, levels, 60
+        )
+        if (decision[A.WINDOW].level > 0) != (levels[A.WINDOW] > 0):
+            switches += 1
+        levels = {k: d.level for k, d in decision.items()}
+    assert levels[A.WINDOW] > 0
+    assert switches == 1
+
+
+def test_unreadable_variable_leaves_its_loop_undecided(setpoints: Setpoints) -> None:
+    decisions = Controller(setpoints, ControlSettings()).decide(
+        NOON, _values(AIR_TEMPERATURE=None, SUBSTRATE_MOISTURE=None, PH=None, PAR=None), SUNNY, IDLE, 60
+    )
+    assert not {A.HEATING, A.WINDOW, A.COOLING, A.IRRIGATION, A.PH_DOSING, A.LIGHTING} & decisions.keys()
+
+
+def test_disabled_subsystem_is_never_commanded(setpoints: Setpoints) -> None:
+    settings = ControlSettings(heating_enabled=False, irrigation_enabled=False)
+    decisions = Controller(setpoints, settings).decide(
+        NIGHT, _values(AIR_TEMPERATURE=8.0, SUBSTRATE_MOISTURE=30.0), SUNNY, IDLE, 60
+    )
+    assert decisions[A.HEATING].level == 0
+    assert decisions[A.IRRIGATION].level == 0
+
+
+def test_lighting_stops_once_the_daily_light_is_reached(setpoints: Setpoints) -> None:
+    controller = Controller(setpoints, ControlSettings())
+    dim = _values(PAR=50.0)
+    assert controller.decide(NOON, dim, SUNNY, IDLE, 60)[A.LIGHTING].level == 1
+    controller.light_integral = setpoints.dli + 5
+    assert controller.decide(NOON, dim, SUNNY, IDLE, 60)[A.LIGHTING].level == 0
+
+
+# --- seguridad -----------------------------------------------------------------------------
+
+
+def test_heating_and_cooling_are_interlocked(setpoints: Setpoints) -> None:
+    verdicts = supervise({A.HEATING: 1.0, A.COOLING: 1.0}, _context(setpoints, _values()))
+    assert verdicts[A.COOLING].level == 0
+    assert verdicts[A.COOLING].notes
+
+
+def test_window_closes_with_strong_wind(setpoints: Setpoints) -> None:
+    gale = SUNNY._replace(wind=18.0)
+    verdict = supervise({A.WINDOW: 1.0}, _context(setpoints, _values(), outside=gale))[A.WINDOW]
+    assert verdict.level == pytest.approx(0.1)
+    assert "15 m/s" in verdict.notes[0]
+
+
+def test_missing_temperature_stops_climate_and_opens_a_minimum(setpoints: Setpoints) -> None:
+    verdicts = supervise(
+        {A.HEATING: 1.0, A.COOLING: 1.0, A.WINDOW: 0.0},
+        _context(setpoints, _values(AIR_TEMPERATURE=None)),
+    )
+    assert verdicts[A.HEATING].level == 0
+    assert verdicts[A.COOLING].level == 0
+    assert verdicts[A.WINDOW].level == pytest.approx(0.2)
+
+
+@pytest.mark.parametrize(
+    ("desired", "values", "extra", "kind"),
+    [
+        ({A.IRRIGATION: 1.0}, {"TANK_LEVEL": 5.0}, {}, A.IRRIGATION),
+        ({A.IRRIGATION: 1.0}, {"TANK_LEVEL": None}, {}, A.IRRIGATION),
+        ({A.IRRIGATION: 1.0}, {"SUBSTRATE_MOISTURE": None}, {}, A.IRRIGATION),
+        ({A.IRRIGATION: 1.0}, {}, {"irrigated_today": MAX_DAILY_IRRIGATION}, A.IRRIGATION),
+        ({A.NUTRIENT_DOSING: 1.0}, {}, {}, A.NUTRIENT_DOSING),  # sin riego no se dosifica
+        ({A.NUTRIENT_DOSING: 1.0, A.IRRIGATION: 1.0}, {"EC": None}, {}, A.NUTRIENT_DOSING),
+        ({A.PH_DOSING: 1.0}, {"PH": 4.0}, {}, A.PH_DOSING),
+        ({A.PH_DOSING: 1.0}, {"PH": None}, {}, A.PH_DOSING),
+        ({A.HEATING: 1.0}, {"AIR_TEMPERATURE": 36.0}, {}, A.HEATING),
+        ({A.COOLING: 1.0}, {"AIR_TEMPERATURE": 7.0}, {}, A.COOLING),
+    ],
+)
+def test_interlocks_block_dangerous_orders(
+    setpoints: Setpoints,
+    desired: dict[A, float],
+    values: dict[str, float | None],
+    extra: dict[str, object],
+    kind: A,
+) -> None:
+    verdict = supervise(desired, _context(setpoints, _values(**values), **extra))[kind]
+    assert verdict.level == 0
+    assert verdict.notes
+
+
+def test_acid_and_nutrients_are_not_dosed_together(setpoints: Setpoints) -> None:
+    verdicts = supervise(
+        {A.IRRIGATION: 1.0, A.NUTRIENT_DOSING: 1.0, A.PH_DOSING: 1.0},
+        _context(setpoints, _values(PH=7.0)),
+    )
+    assert verdicts[A.NUTRIENT_DOSING].level == 1
+    assert verdicts[A.PH_DOSING].level == 0
+
+
+def test_minimum_dwell_time_prevents_fast_cycling(setpoints: Setpoints) -> None:
+    context = _context(
+        setpoints, _values(), current=IDLE | {A.LIGHTING: 1.0}, seconds_in_state=dict.fromkeys(A, 60.0)
+    )
+    verdict = supervise({A.LIGHTING: 0.0}, context)[A.LIGHTING]
+    assert verdict.level == 1
+    assert "arranques" in verdict.notes[0]
+
+
+def test_disabled_device_is_forced_off(setpoints: Setpoints) -> None:
+    context = _context(setpoints, _values(), disabled=frozenset({A.HEATING}))
+    assert supervise({A.HEATING: 1.0}, context)[A.HEATING].level == 0
+
+
+def test_non_modulating_actuators_are_rounded(setpoints: Setpoints) -> None:
+    verdicts = supervise(
+        {A.IRRIGATION: 0.4, A.NUTRIENT_DOSING: 0.6, A.IRRIGATION: 0.4}, _context(setpoints, _values())
+    )
+    assert (verdicts[A.IRRIGATION].level, verdicts[A.NUTRIENT_DOSING].level) == (0.0, 0.0)
+    both = supervise({A.IRRIGATION: 0.6, A.NUTRIENT_DOSING: 0.6}, _context(setpoints, _values()))
+    assert (both[A.IRRIGATION].level, both[A.NUTRIENT_DOSING].level) == (1.0, 1.0)
+
+
+def test_every_actuator_is_always_decided(setpoints: Setpoints) -> None:
+    assert supervise({}, _context(setpoints, _values())).keys() == set(A)
+
+
+# --- calidad de las lecturas ------------------------------------------------------------
+
+
+def test_quality_monitor_flags_faults() -> None:
+    monitor = QualityMonitor()
+    assert monitor.assess("s", V.AIR_TEMPERATURE, 20.0, 0)[0] is Quality.GOOD
+    assert monitor.assess("s", V.AIR_TEMPERATURE, None, 60)[0] is Quality.BAD
+    out_of_range = monitor.assess("s", V.AIR_TEMPERATURE, 120.0, 120)
+    assert out_of_range[0] is Quality.BAD and "rango" in out_of_range[1]
+    jump = monitor.assess("s", V.AIR_TEMPERATURE, 45.0, 180)
+    assert jump[0] is Quality.SUSPECT and "rápido" in jump[1]
+
+
+def test_quality_monitor_detects_frozen_sensor() -> None:
+    monitor, verdict = QualityMonitor(), (Quality.GOOD, "")
+    for minute in range(70):
+        verdict = monitor.assess("s", V.AIR_TEMPERATURE, 21.0, minute * 60)
+    assert verdict[0] is Quality.SUSPECT
+    assert "congelado" in verdict[1]
+
+
+# --- recomendaciones ----------------------------------------------------------------------
+
+
+def _recommend(
+    tomato: CropProfile, setpoints: Setpoints, values: dict[V, float | None], **extra: object
+) -> list[Recommendation]:
+    defaults: dict[str, object] = {"fungal_index": 0.0, "water_stress": 0.0, "area_m2": 200.0, "is_day": True}
+    return recommend(values, SUNNY, IDLE, tomato, setpoints, **(defaults | extra))  # type: ignore[arg-type]
+
+
+def test_dry_substrate_is_recommended_for_irrigation(tomato: CropProfile, setpoints: Setpoints) -> None:
+    out = _recommend(tomato, setpoints, _values(SUBSTRATE_MOISTURE=30.0))
+    irrigate = next(r for r in out if r.key == "irrigate")
+    assert "30,0 %" in irrigate.evidence
+    assert irrigate.priority in {"high", "medium"}
+
+
+def test_lamps_with_sunlight_report_the_saving(tomato: CropProfile, setpoints: Setpoints) -> None:
+    out = recommend(
+        _values(), SUNNY, IDLE | {A.LIGHTING: 1.0}, tomato, setpoints,
+        fungal_index=0.0, water_stress=0.0, area_m2=200.0, is_day=True,
+    )  # fmt: skip
+    lamps = next(r for r in out if r.key == "lamps")
+    assert lamps.saving is not None and "kWh" in lamps.saving
+    assert lamps.level == 0
+
+
+def test_missing_readings_are_reported(tomato: CropProfile, setpoints: Setpoints) -> None:
+    out = _recommend(tomato, setpoints, _values(PH=None))
+    assert any(r.key == "sensors" and r.priority == "high" for r in out)
+
+
+def test_comfortable_greenhouse_needs_no_action(tomato: CropProfile, setpoints: Setpoints) -> None:
+    assert _recommend(tomato, setpoints, _values(EC=3.0, PH=6.0)) == []

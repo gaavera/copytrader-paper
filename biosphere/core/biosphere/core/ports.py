@@ -1,17 +1,17 @@
 """Contratos entre módulos. Cada módulo implementa puertos; ninguno importa a otro directamente.
 
-Los tipos llevan parte de la seguridad: una lectura no puede contener una predicción, y una
-pasarela de dispositivos solo acepta órdenes ya validadas por el supervisor de seguridad.
+Los tipos llevan parte de la seguridad: una lectura no puede contener una predicción y una
+orden caducada no es ejecutable.
 """
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 from typing import Protocol
 
-from biosphere.core.actuators import ActuatorType, ControlMode, DeviceMode
+from biosphere.core.actuators import ActuatorType
 from biosphere.core.provenance import OBSERVATIONAL, Provenance, Quality
 from biosphere.core.variables import Variable
 
@@ -89,50 +89,6 @@ class Command:
 
 
 @dataclass(frozen=True, slots=True)
-class ValidatedCommand:
-    """Orden aceptada. Solo el supervisor de seguridad debe construirla."""
-
-    command: Command
-    applied_level: float
-    adjustments: tuple[str, ...]  # límites e interbloqueos que modificaron el nivel
-
-
-@dataclass(frozen=True, slots=True)
-class RejectedCommand:
-    command: Command
-    reasons: tuple[str, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class ControlContext:
-    now: datetime
-    mode: ControlMode
-    readings: Mapping[Variable, Reading]
-    levels: Mapping[ActuatorType, float]
-
-
-class DeviceGateway(Protocol):
-    """Frontera con el mundo físico o simulado."""
-
-    @property
-    def mode(self) -> DeviceMode: ...
-
-    def read(self) -> Sequence[Reading]: ...
-
-    def apply(self, command: ValidatedCommand) -> None: ...
-
-
-class Controller(Protocol):
-    def decide(self, context: ControlContext) -> Sequence[Command]: ...
-
-
-class SafetySupervisor(Protocol):
-    def review(
-        self, commands: Sequence[Command], context: ControlContext
-    ) -> Sequence[ValidatedCommand | RejectedCommand]: ...
-
-
-@dataclass(frozen=True, slots=True)
 class WeatherSample:
     ts: datetime
     temperature_c: float
@@ -147,22 +103,3 @@ class WeatherProvider(Protocol):
     def current(self, now: datetime) -> WeatherSample: ...
 
     def forecast(self, now: datetime, hours: int) -> Sequence[WeatherSample]: ...
-
-
-class Predictor(Protocol):
-    @property
-    def version(self) -> str: ...
-
-    def predict(self, features: Mapping[str, float], at: datetime) -> Estimate: ...
-
-
-class ProcessModel(Protocol):
-    """Sistema dinámico dx/dt = f(x, u, d). Función pura: la usan por igual el invernadero
-    virtual y el gemelo digital, de modo que no pueden divergir."""
-
-    @property
-    def state_names(self) -> tuple[str, ...]: ...
-
-    def derivatives(
-        self, state: Sequence[float], inputs: Mapping[ActuatorType, float], weather: WeatherSample
-    ) -> Sequence[float]: ...

@@ -16,7 +16,7 @@ from biosphere.database.schema import (
     Sensor,
     SensorReading,
 )
-from biosphere.database.seed import seed
+from biosphere.database.seed import ensure_admin, seed
 from conftest import ROOT
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, func, select, text
@@ -32,6 +32,7 @@ def seeded(engine: Engine) -> None:
     for _ in range(2):  # la segunda pasada comprueba la idempotencia
         with Session(engine) as session, session.begin():
             seed(session, ROOT / "datasets/crops")
+            ensure_admin(session, "admin-de-esquema", "clave-de-pruebas")
 
 
 def test_migration_matches_models(alembic_config: Config, engine: Engine) -> None:
@@ -43,7 +44,7 @@ def test_seed_is_idempotent(engine: Engine) -> None:
         counts = [
             session.scalar(select(func.count()).select_from(t)) for t in (Crop, Greenhouse, Sensor, Actuator)
         ]
-    assert counts == [3, 1, 10, 8]
+    assert counts == [3, 2, 20, 16]
 
 
 def test_published_crop_version_is_immutable(engine: Engine) -> None:
@@ -126,10 +127,17 @@ def test_hypertables_when_timescale_is_available(engine: Engine) -> None:
 
 
 def test_api_serves_database_content(engine: Engine) -> None:
-    settings = Settings(database_url=engine.url.render_as_string(hide_password=False))  # type: ignore[arg-type]
+    settings = Settings(
+        database_url=engine.url.render_as_string(hide_password=False),  # type: ignore[arg-type]
+        secret_key="clave-de-prueba-de-al-menos-32-caracteres",  # type: ignore[arg-type]
+    )
     with TestClient(create_app(settings)) as client:
         assert client.get("/health").json() == {"status": "ok", "device_mode": "simulated"}
         assert client.get("/ready").status_code == 200
+        login = client.post(
+            "/api/v1/auth/login", json={"username": "admin-de-esquema", "password": "clave-de-pruebas"}
+        )
+        assert login.json() == {"username": "admin-de-esquema", "role": "admin"}
         assert len(client.get("/api/v1/catalog/variables").json()) == 10
         assert len(client.get("/api/v1/catalog/actuators").json()) == 8
         assert {c["slug"] for c in client.get("/api/v1/crops").json()} == {"tomato", "lettuce", "pepper"}

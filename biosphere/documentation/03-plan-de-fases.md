@@ -17,6 +17,36 @@ Cada fase termina con `docker compose up` funcionando, tests en verde y esta lis
 | 9. Integraciones | Open-Meteo y Sentinel-2 opcionales; adaptador MQTT | Sin conexión, cae a simulado e informa |
 | 10. Validación | Rendimiento, seguridad, documentación final | Instalación limpia desde el README |
 
+**Orden real de ejecución.** Las fases 2, 3, 4, 7 y 8 están construidas; la 5 (calibración con datos
+reales), la 6 (aprendizaje automático entrenado con datos reales), la 9 (integraciones externas y
+MQTT) y la 10 (validación final) siguen pendientes. El gemelo y la optimización se adelantaron
+porque reutilizan el mismo modelo e integrador que ya existían: construirlos no añadió motor nuevo.
+
+## Fases 2, 3, 4, 7 y 8: comprobación
+
+- [x] Modelos de clima, agua, sales, pH y biomasa con balances cerrados y test de convergencia
+- [x] Invernadero virtual con ruido, deriva, fallos programados y control de calidad de lectura
+- [x] Motor como proceso único, con cerrojo, reanudación desde `engine_state` y relleno de huecos
+- [x] Usuarios, roles, sesión en cookie firmada y límite de intentos
+- [x] Controlador PI con antisaturación, histéresis sin oscilación (test de conmutaciones) y reglas por lazo
+- [x] Supervisor de seguridad con todos los interbloqueos y un test por interbloqueo
+- [x] Modos manual, asistido y automático; la API nunca acciona: escribe órdenes pendientes
+- [x] Alertas con duración mínima, histéresis y cierre automático
+- [x] Interfaz completa en diez secciones, conectada a la API, sin datos fijos en el código
+- [x] Gemelo digital a 24 h, 7 y 30 días con escenarios A y B y comparación de agua, energía, crecimiento, estrés y coste
+- [x] Búsqueda de consignas que ordena por coste, estrés y crecimiento perdido y explica su elección
+- [x] Recomendaciones con problema, variable, evidencia, acción, prioridad, impacto, confianza y ahorro
+- [x] Proyección a 7 días marcada como `predicted`, con banda y limitaciones declaradas
+- [x] 98 tests en verde, ruff y mypy estricto limpios, comprobación numérica de diseño
+
+**Pendiente y declarado en la propia aplicación:**
+
+- [ ] Fase 5: calibración y análisis de sensibilidad contra [AGC-2019]; hoy los parámetros son de literatura
+- [ ] Fase 6: los modelos de aprendizaje automático aparecen en `/models` como `pending`, sin versión
+- [ ] Fase 9: meteorología real (hoy es sintética), MQTT y modo `hardware`, que está bloqueado a propósito
+- [ ] Fase 10: validación de rendimiento y revisión de seguridad final
+- [ ] Integración continua: no se añade porque este repositorio es de otro proyecto
+
 ## Fase 1: comprobación
 
 - [x] Arquitectura, tecnologías justificadas y reglas de dependencia (con test)
