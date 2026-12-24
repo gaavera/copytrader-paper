@@ -1,0 +1,127 @@
+# Modelos matemáticos iniciales
+
+Diseño que implementarán las Fases 2 y 5. Todo por **m² de suelo** y en SI, salvo que se indique. Los valores numéricos son de **demostración** excepto los que llevan cita.
+
+Clasificación: **[E]** modelo establecido, **[A]** aproximación matemática, **[H]** hipótesis propia por contrastar.
+
+## 1. Estado, entradas y perturbaciones
+
+| Estado | Símbolo | Unidad |
+|---|---|---|
+| Temperatura del aire | $T$ | °C |
+| Vapor de agua del aire | $\chi$ | kg/m³ |
+| CO2 del aire | $C$ | kg/m³ |
+| Temperatura del sustrato | $T_s$ | °C |
+| Agua en el sustrato | $W$ | L/m² |
+| Sales disueltas | $S$ | (mS/cm)·L/m² |
+| Biomasa seca | $B$ | kg/m² |
+
+Entradas: niveles de los actuadores (0 a 1). Perturbaciones: temperatura, humedad, radiación $I$ y viento exteriores. Los sensores no ven el estado: ven el estado más ruido, deriva y fallos, y el controlador solo recibe eso.
+
+## 2. Balance térmico [E], de un solo nodo de aire [A]
+
+$$C_{th}\frac{dT}{dt}=Q_{sol}+Q_{cal}+Q_{lamp}-Q_{ref}-Q_{vent}-Q_{pérd}-Q_{sus}-\lambda E$$
+
+| Término (W/m²) | Expresión | Parámetros iniciales |
+|---|---|---|
+| Solar | $Q_{sol}=a\,\tau\,I$ | $\tau=0{,}60$ transmisividad; $a=0{,}80$ absorción |
+| Calefacción | $Q_{cal}=u\,Q_{max}$ | 150 W/m² |
+| Lámparas | potencia eléctrica instalada | 60 W/m²; toda acaba como calor o radiación absorbida |
+| Refrigeración | $Q_{ref}=\lambda F$, con $F$ agua nebulizada | máx. 250 W/m², decrece por encima del 80 % de HR |
+| Ventilación | $Q_{vent}=g\,\rho c_p\,(T-T_{ext})$ | $g=N\,h/3600$ m/s; $N$ renovaciones/h; $h=4$ m |
+| Pérdidas | $Q_{pérd}=U\,r\,(T-T_{ext})$ | $U=6$ W/m²K; $r=1{,}6$ m² cubierta/m² suelo |
+| Sustrato | $Q_{sus}=h_s(T-T_s)$ | $h_s=8$ W/m²K |
+| Latente | $\lambda E$ (apartado 3) | $\lambda=2{,}45$ MJ/kg |
+
+$C_{th}=30$ kJ/m²K agrupa aire, estructura y dosel (el aire solo aporta unos 5). El sustrato sigue $C_s\,dT_s/dt=Q_{sus}$, con $C_s=45$ kJ/m²K.
+
+La renovación de aire suma fugas, ventana (proporcional al viento, coherente con [BOULARD-1995]) y ventiladores: $N=0{,}5+10\,u_{vent}v+40\,u_{fan}$ [A].
+
+**Limitaciones:** temperatura uniforme, sin nodo de cubierta ni radiación térmica al cielo, por lo que subestima el enfriamiento en noches despejadas. El modelo de referencia completo es [VANTHOOR-2011].
+
+## 3. Transpiración: Penman-Monteith de hoja grande [E]
+
+$$\lambda E=\frac{\Delta R_n+\rho c_p\,VPD/r_a}{\Delta+\gamma\,(1+r_c/r_a)}$$
+
+- $R_n=0{,}8\,f_i\,\tau I$, con $f_i=1-e^{-k\,LAI}$ y $k=0{,}7$.
+- $r_a=200/(2\,LAI)$ s/m [A].
+- $r_c=\left[100+1400\,e^{-\tau I/60}\right]/(LAI\cdot K_s)$ s/m: estomas abiertos con luz, cerrados de noche o con déficit [H].
+- $e_s$, $\Delta$ y $\gamma$ según [FAO-56].
+
+Es más adecuado que $K_c\cdot ET_0$ dentro de un invernadero, porque $ET_0$ se define para una pradera al aire libre. Los $K_{cb}$ de los perfiles solo sirven de contraste. Referencias para invernadero: [STANGHELLINI-1987] y [BAILLE-1994].
+
+## 4. Vapor y CO2 [E]
+
+$$h\frac{d\chi}{dt}=E+F-g(\chi-\chi_{ext})-k_c\,r\,[\chi-\chi_{sat}(T_{cub})]^+$$
+
+$$h\frac{dC}{dt}=R_{CO_2}+Iny-P-g(C-C_{ext})$$
+
+La condensación usa una temperatura de cubierta aproximada $T_{cub}=(T+2T_{ext})/3$ [A].
+
+## 5. Balance hídrico del sustrato [E]
+
+$$\frac{dW}{dt}=R-E-D,\qquad D=\frac{[W-W_{cc}]^+}{\tau_d}$$
+
+Es la forma continua de $W_{t+1}=W_t+R-ET-D$. Humedad volumétrica $\theta=W/V$, con $V=15$ L/m², capacidad de contenedor $\theta_{cc}=0{,}60$ y límite de extracción $\theta_{wp}=0{,}15$.
+
+Estrés hídrico, según [FAO-56]:
+
+$$K_s=\min\left(1,\frac{\theta-\theta_{wp}}{(1-p)(\theta_{cc}-\theta_{wp})}\right)$$
+
+con $p$ del cultivo (tomate 0,40; pimiento y lechuga 0,30). **Limitación:** $p$ se definió para suelo; en sustrato, con poco volumen, conviene regar antes.
+
+## 6. Fotosíntesis y crecimiento
+
+Luz y CO2 se combinan en una hipérbola rectangular (forma de [VANHENTEN-1994]) [E para lechuga, H para tomate y pimiento]:
+
+$$P=K_s\,K_n\,f_i\,\frac{(\varepsilon\,PAR)\,(\sigma(T)\,[C-\Gamma])}{\varepsilon\,PAR+\sigma(T)\,[C-\Gamma]}$$
+
+$$\frac{dB}{dt}=c_{\alpha\beta}\,P-c_r\,B\,2^{(T-25)/10}$$
+
+- $c_{\alpha\beta}=0{,}544$ y $c_r=2{,}65\cdot10^{-7}$ s⁻¹ [VANHENTEN-1994].
+- $\varepsilon=12{,}8\cdot10^{-9}$ kg CO2/J de PAR interior: el valor publicado, $3{,}55\cdot10^{-9}$ por J de radiación exterior, dividido por un factor supuesto de 0,28 (PAR × transmisión) [H].
+- $\sigma(T)$ es una parábola con óptimo cerca de 22 °C, y $\Gamma=5{,}2\cdot10^{-5}$ kg/m³. **Pendiente:** estos coeficientes no se han podido leer en la fuente; hay que verificarlos en la Fase 5.
+
+**Factores limitantes.** Luz y CO2 se compensan gradualmente, por eso no se usa un mínimo entre ellos. Agua y nutrientes multiplican como $K=\min(K_s,K_n)$ (ley del mínimo) [A].
+
+**Área foliar:** $LAI=\min(LAI_{max},\,a_f B)$. **Cosecha potencial:** $Y=B\cdot IC/ms$, con índice de cosecha $IC$ y materia seca del producto $ms$. En tomate, entre el 54 y el 60 % de la materia seca acaba en frutos [HEUVELINK-TESIS].
+
+**Qué es cada número:** la cosecha pesada es *medida*; $B$ hasta hoy es *estimada*; $B$ desde hoy es *predicha* y lleva intervalo.
+
+## 7. Nutrientes: EC y pH
+
+$$\frac{dS}{dt}=R\,EC_{riego}+dosis-E\,EC_{abs}-D\,EC,\qquad EC=S/W$$
+
+$EC_{abs}$ es la concentración con que la planta absorbe [A]. Si es menor que la del riego, la EC sube y hay que lixiviar. **La EC mide sales totales: no dice qué nutriente falta.** La lectura se corrige a 25 °C.
+
+$K_n$ baja linealmente fuera del rango de EC o pH del cultivo [H].
+
+El pH es una escala logarítmica: no se promedia ni se mezcla linealmente. Se modela el balance de ácido con capacidad tampón constante, válido entre pH 5 y 7 [A]:
+
+$$\frac{dpH}{dt}=\frac{-\,n_{ácido}+n_{base}}{\beta\,W}+d_{pH}$$
+
+## 8. Estrés y riesgo de enfermedad
+
+Son **índices de riesgo ambiental de 0 a 1, no diagnósticos**.
+
+- **Térmico:** grados-hora fuera del rango del cultivo.
+- **Hídrico:** $1-K_s$ acumulado.
+- **Fúngico:** modelo de infección de [MAGAREY-2005], que combina temperatura cardinal y horas de humectación. Sin sensor de hoja mojada, se aproxima por HR > 90 % [A]. Para *Botrytis* en tomate, óptimo de 18 a 23 °C y de 4 a 6 h de agua libre [NCSU-BOTRYTIS]; otras guías dan 2 o 3 h, así que se tratará como rango.
+
+## 9. Método numérico y comprobación
+
+RK4 con paso de 60 s y entradas constantes dentro del paso. La constante de tiempo más corta es la del vapor: $h/g\approx 50$ s a 70 renovaciones/h, y RK4 es estable hasta unas 2,8 veces ese valor.
+
+[`validacion/comprobacion_diseno.py`](validacion/comprobacion_diseno.py) ejecuta estas ecuaciones 7 días con un tiempo sintético de verano e invierno (sin lámparas, inyección de CO2, $K_n$, pH ni enfermedades, que quedan para las Fases 2 y 5):
+
+| Comprobación | Verano | Invierno |
+|---|---|---|
+| Cierre de energía y agua | error de redondeo | error de redondeo |
+| ET (L/m²·d) | 6,2 | 1,3 |
+| Temperatura interior tras el primer día | 21 a 31 °C | 15 a 19 °C |
+| Crecimiento (g MS/m²·d) | 10,7 | 5,0 |
+| EC del sustrato a los 7 días (inicio 2,5) | 5,1 | 3,1 |
+
+Reducir el paso de 60 a 7,5 s cambia la temperatura final menos de 10⁻⁷ °C.
+
+**Qué demuestra y qué no.** Demuestra coherencia interna y órdenes de magnitud razonables. No es una validación experimental: eso exige comparar con mediciones reales (Fase 5).

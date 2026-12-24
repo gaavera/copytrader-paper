@@ -1,0 +1,22 @@
+slug: lettuce
+name: Lechuga
+scientific_name: Lactuca sativa L.
+version: 1
+climate:
+  temperature_day: {min: 18, max: 24, unit: °C, evidence: demo, note: Máximo según UKY-CP63; mínimo supuesto}
+  temperature_night: {min: 12, max: 18, unit: °C, evidence: demo, note: Máximo según UKY-CP63; mínimo supuesto}
+  relative_humidity: {min: 50, max: 70, unit: "%", evidence: reference, source: UKY-CP63}
+  daily_light_integral: {min: 15, max: 17, unit: mol/m²/d, evidence: reference, source: PURDUE-HO238}
+root_zone:
+  ph: {min: 5.5, max: 6.0, unit: pH, evidence: reference, source: CORNELL-GPN2016, note: Una tabla atribuida a OKSTATE-6722 da 6.0-7.0}
+  ec: {min: 1.2, max: 1.8, unit: mS/cm, evidence: reference, source: OKSTATE-6722, note: Valor leído en una reproducción de la tabla; confirmar en el original}
+  depletion_fraction: {value: 0.30, unit: "-", evidence: reference, source: FAO-56, note: Tabla 22; definida para suelo}
+  reference_kcb_mid: {value: 0.90, unit: "-", evidence: demo, note: Fila no localizada en el extracto de FAO-56 tabla 17}
+growth:
+  cycle_days: {min: 35, max: 60, unit: d, evidence: demo}
+  dry_matter_yield: {value: 0.544, unit: kg MS/kg CO2, evidence: reference, source: VANHENTEN-1994, note: Leído en trabajos posteriores que lo citan}
+  maintenance_respiration: {value: 2.65e-7, unit: 1/s a 25 °C, evidence: reference, source: VANHENTEN-1994, note: Leído en trabajos posteriores que lo citan}
+  leaf_area_per_dry_matter: {value: 59, unit: m²/kg MS, evidence: demo, note: Equivale al coeficiente 53 m²/kg de VANHENTEN-1994 con k=0.9 supuesto}
+  max_leaf_area_index: {value: 8.0, unit: m²/m², evidence: demo}
+  harvest_index: {value: 0.85, unit: "-", evidence: demo, note: Parte aérea sobre total}
+  product_dry_matter: {value: 0.05, unit: kg MS/kg fresco, evidence: demo, note: Materia seca de la parte comercial}

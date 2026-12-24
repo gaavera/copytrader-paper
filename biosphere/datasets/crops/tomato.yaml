@@ -1,0 +1,23 @@
+# Cada parámetro declara su evidencia. Las claves de `source` están en documentation/bibliografia.md.
+slug: tomato
+name: Tomate
+scientific_name: Solanum lycopersicum L.
+version: 1
+climate:
+  temperature_day: {min: 18, max: 25, unit: °C, evidence: reference, source: FAO-TOMATE, note: Media diaria óptima según la fuente; se usa como consigna diurna}
+  temperature_night: {min: 10, max: 20, unit: °C, evidence: reference, source: FAO-TOMATE}
+  relative_humidity: {min: 60, max: 80, unit: "%", evidence: demo, note: Contrastar con SHAMSHIRI-2018 (depende de la fase)}
+  daily_light_integral: {min: 20, max: 30, unit: mol/m²/d, evidence: reference, source: PURDUE-HO238}
+root_zone:
+  ph: {min: 5.5, max: 6.5, unit: pH, evidence: reference, source: MISSOURI-G6984, note: Rango general hidropónico; OKSTATE-6722 indica 6.0-6.5 para tomate}
+  ec: {min: 2.0, max: 4.0, unit: mS/cm, evidence: reference, source: OKSTATE-6722}
+  depletion_fraction: {value: 0.40, unit: "-", evidence: reference, source: FAO-56, note: Tabla 22; definida para suelo}
+  reference_kcb_mid: {value: 1.10, unit: "-", evidence: reference, source: FAO-56, note: Tabla 17; solo para contrastar la ET}
+growth:
+  cycle_days: {min: 90, max: 150, unit: d, evidence: reference, source: FAO-TOMATE, note: Cultivo de campo; en invernadero de ciclo largo es mayor}
+  dry_matter_yield: {value: 0.544, unit: kg MS/kg CO2, evidence: demo, note: Transferido de lechuga (VANHENTEN-1994)}
+  maintenance_respiration: {value: 2.65e-7, unit: 1/s a 25 °C, evidence: demo, note: Transferido de lechuga (VANHENTEN-1994)}
+  leaf_area_per_dry_matter: {value: 14, unit: m²/kg MS, evidence: demo}
+  max_leaf_area_index: {value: 3.0, unit: m²/m², evidence: demo, note: Mantenido por deshojado}
+  harvest_index: {value: 0.57, unit: "-", evidence: reference, source: HEUVELINK-TESIS, note: Punto medio del 54-60 % de MS total en frutos}
+  product_dry_matter: {value: 0.055, unit: kg MS/kg fresco, evidence: demo}

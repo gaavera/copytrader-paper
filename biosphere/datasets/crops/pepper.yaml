@@ -1,0 +1,22 @@
+slug: pepper
+name: Pimiento
+scientific_name: Capsicum annuum L.
+version: 1
+climate:
+  temperature_day: {min: 18, max: 27, unit: °C, evidence: reference, source: FAO-PIMIENTO}
+  temperature_night: {min: 15, max: 18, unit: °C, evidence: reference, source: FAO-PIMIENTO}
+  relative_humidity: {min: 60, max: 80, unit: "%", evidence: demo}
+  daily_light_integral: {min: 20, max: 30, unit: mol/m²/d, evidence: demo, note: Asimilado a tomate; sin fuente específica localizada}
+root_zone:
+  ph: {min: 5.6, max: 6.7, unit: pH, evidence: reference, source: AFCD-2002}
+  ec: {min: 2.5, max: 3.5, unit: mS/cm, evidence: reference, source: AFCD-2002, note: "Las fuentes discrepan: una tabla atribuida a OKSTATE-6722 da 0.8-1.8; ALBERTA-PIMIENTO da 3.0-3.5 en raíz"}
+  depletion_fraction: {value: 0.30, unit: "-", evidence: reference, source: FAO-56, note: Tabla 22; definida para suelo}
+  reference_kcb_mid: {value: 1.00, unit: "-", evidence: reference, source: FAO-56, note: Tabla 17; solo para contrastar la ET}
+growth:
+  cycle_days: {min: 120, max: 150, unit: d, evidence: reference, source: FAO-PIMIENTO, note: Cultivo de campo}
+  dry_matter_yield: {value: 0.544, unit: kg MS/kg CO2, evidence: demo, note: Transferido de lechuga (VANHENTEN-1994)}
+  maintenance_respiration: {value: 2.65e-7, unit: 1/s a 25 °C, evidence: demo, note: Transferido de lechuga (VANHENTEN-1994)}
+  leaf_area_per_dry_matter: {value: 13, unit: m²/kg MS, evidence: demo}
+  max_leaf_area_index: {value: 3.0, unit: m²/m², evidence: demo}
+  harvest_index: {value: 0.50, unit: "-", evidence: demo}
+  product_dry_matter: {value: 0.08, unit: kg MS/kg fresco, evidence: demo}
