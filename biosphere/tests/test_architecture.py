@@ -41,9 +41,7 @@ def test_dependency_rules() -> None:
 def test_citations_exist_in_bibliography() -> None:
     documentation = ROOT / "documentation"
     known = set(
-        re.findall(
-            r"^- \*\*\[([A-Z0-9-]+)\]\*\*", (documentation / "REFERENCES.md").read_text("utf-8"), re.M
-        )
+        re.findall(r"^- \*\*\[([A-Z0-9-]+)\]\*\*", (documentation / "REFERENCES.md").read_text("utf-8"), re.M)
     )
     assert known
     for file in documentation.glob("*.md"):

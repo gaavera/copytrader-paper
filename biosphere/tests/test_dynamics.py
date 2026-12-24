@@ -6,6 +6,7 @@ no debe cambiar ni un dígito del resultado. Si cambia, la refactorización no e
 
 import math
 from dataclasses import replace
+from itertools import pairwise
 from typing import NamedTuple
 
 import pytest
@@ -75,7 +76,7 @@ def test_rk4_converge_a_la_solucion_analitica() -> None:
             state, _ = integrate(state, _decaimiento(k), dt, 1.0)
         errores.append(abs(state.x - exacto))
     assert errores[0] < 1e-5
-    for grueso, fino in zip(errores, errores[1:], strict=False):
+    for grueso, fino in pairwise(errores):
         assert 12 < grueso / fino < 20
 
 
