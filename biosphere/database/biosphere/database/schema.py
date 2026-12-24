@@ -1,7 +1,7 @@
 """Esquema de la base de datos necesario para la Fase 2.
 
 Alertas, recomendaciones, predicciones, simulaciones y usuarios se añaden con su propia
-migración en la fase que los usa (ver documentation/01-arquitectura.md, apartado 5).
+migración en la fase que los usa (ver documentation/ARCHITECTURE.md, apartado 5).
 """
 
 from datetime import date, datetime

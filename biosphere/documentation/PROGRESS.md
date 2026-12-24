@@ -1,0 +1,98 @@
+# Estado real del proyecto
+
+Auditoría honesta de qué funciona, qué es solo interfaz y qué está pendiente. Se actualiza al cerrar
+cada subfase. Fecha de la última revisión: 25 de diciembre de 2026.
+
+**Resumen en una línea:** el invernadero funciona de verdad de extremo a extremo con datos
+simulados; el motor científico acaba de hacerse genérico; todo lo demás del roadmap maestro está
+sin construir y así se declara en la propia aplicación.
+
+## 1. Qué está implementado y verificado
+
+| Área | Qué hay | Cómo se comprueba |
+|---|---|---|
+| Motor numérico (`models/dynamics.py`) | RK4 genérico con paso acotado, dominio de estados con unidades, registro de sistemas | `tests/test_dynamics.py`: regresión cifra a cifra, orden 4 verificado, fichas incompletas rechazadas |
+| Modelo de invernadero (`models/greenhouse.py`) | 9 estados: aire, vapor, CO2, sustrato, agua, sales, pH, biomasa y depósito | `tests/test_models.py`: cierre de balances, convergencia, signos de respuesta |
+| Invernadero virtual (`simulation/plant.py`) | Instrumentos con ruido, deriva y averías programables | Usado por el motor y por los tests de extremo a extremo |
+| Gemelo digital (`simulation/twin.py`) | Escenarios A/B a 24 h, 7 y 30 días con agua, energía, crecimiento, estrés y coste | `tests/test_api.py`: dos escenarios completos, rechazo de horizontes no admitidos |
+| Control (`automation/`) | PI con antisaturación, histéresis, reglas por lazo, consignas por cultivo | `tests/test_automation.py`: 31 casos, incluido uno que exige **una sola conmutación** en 40 pasos alrededor del límite |
+| Seguridad (`automation/safety.py`) | Interbloqueos, tiempos mínimos, topes por viento, depósito y dosis | Un test por interbloqueo; todo actuador queda siempre decidido |
+| Calidad de dato (`iot/quality.py`) | Rango, salto físicamente imposible y valor congelado | Tests con averías inyectadas |
+| Motor de control (`backend/engine.py`) | Proceso único con cerrojo de aviso, reanudación, alertas, consumos horarios | `tests/test_engine.py`: histórico, reanudación con hueco, orden manual, modo asistido |
+| API (`backend/app.py`) | Sesión en cookie firmada, tres roles, series, estimaciones, órdenes, exportación | `tests/test_api.py`: 20 casos, incluidos permisos y separación medida/predicción |
+| Interfaz (`frontend/`) | Diez secciones conectadas a la API real | Verificada a mano con capturas en escritorio, tableta y móvil |
+| Infraestructura | `docker compose up` con db, migraciones, api, motor y web | Probado de extremo a extremo |
+
+**Cifras actuales:** 109 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
+diseño con balances cerrados a error de redondeo.
+
+## 2. Qué parece existir pero no es lo que aparenta
+
+Esta sección existe para que nadie se engañe leyendo la interfaz.
+
+| Lo que se ve | Lo que realmente es |
+|---|---|
+| «Anomalías» | Reglas de calidad de dato (rango, salto, congelado), no aprendizaje automático |
+| «Inteligencia» → proyección a 7 días | Seis simulaciones del modelo mecanicista con parámetros perturbados, etiquetadas `predicted`. No hay modelo entrenado |
+| «Recomendaciones» | Reglas con evidencia explícita, no un sistema de IA |
+| «Búsqueda de consignas» | Rejilla de 18 combinaciones simuladas 3 días y ordenadas por coste, estrés y crecimiento perdido |
+| Fichas de modelo en `/models` | Dos aparecen como `pending` y sin versión, precisamente porque no existen |
+| Datos de sensores | Todos simulados. Ningún sensor físico, y el modo `hardware` se niega a arrancar |
+| Meteorología | Sintética y determinista por semilla. `forecast()` lanza `NotImplementedError` a propósito |
+| Parámetros de cultivo | De literatura, con fuente por parámetro, **sin calibrar** contra una instalación real |
+
+## 3. Deuda técnica detectada
+
+| # | Problema | Riesgo | Propuesta |
+|---|---|---|---|
+| 1 | `iot/` solo contiene control de calidad: no hay abstracción de pasarela de dispositivo. El motor habla directamente con el invernadero virtual | Al añadir hardware habría que modificar el motor | Introducir el contrato `DeviceGateway` **antes** de la fase de hardware, no durante |
+| 2 | `backend/engine.py` tiene 661 líneas y mezcla ciclo, alertas, contabilidad y persistencia | Difícil de extender a varios tipos de sistema | Separar en ciclo, alertas y contabilidad al empezar la fase 4 |
+| 3 | `backend/app.py` tiene 1104 líneas con todos los esquemas y rutas | Crecerá con cada módulo nuevo | Dividir por áreas (sesión, instalación, operación, modelos) |
+| 4 | El frontend no tiene tests automáticos | Una regresión visual o de flujo solo se detecta a ojo | Añadir pruebas de extremo a extremo (Playwright) en la fase de validación, y antes si el frontend crece |
+| 5 | No hay integración continua | Los tests dependen de que alguien los ejecute | No se añade aquí: este repositorio pertenece a otro proyecto. Se resolverá al mover BIOSPHERE a repositorio propio |
+| 6 | `registry.load_plugins()` existe pero todavía no se llama | Código sin uso | Se conecta al registrar el segundo sistema (biorreactor) |
+| 7 | Proyección y optimización se calculan de forma síncrona con un semáforo de dos | Suficiente hoy; no escala a miles de escenarios | Cola de trabajos cuando llegue el laboratorio de experimentación |
+| 8 | Un solo nodo de aire, sin malla de sombreo | Limitación física declarada en la ficha del sistema | Ampliación conocida, no urgente |
+
+Ningún punto de esta lista invalida lo construido: son fronteras que conviene mover antes de que
+estorben, no errores.
+
+## 4. Correspondencia con el roadmap maestro
+
+| Fase del roadmap | Estado |
+|---|---|
+| 1. Arquitectura e infraestructura | **Completa** |
+| 2. Motor científico y matemático | **Parcial**: integrador genérico, balances y transferencia de calor y masa del invernadero hechos; falta la biblioteca de cinética de reacción y los métodos numéricos avanzados |
+| 3. Simulación de sistemas biológicos | **Parcial**: invernadero completo; biorreactor, aguas y circuitos hidráulicos pendientes |
+| 4. Gemelo digital universal | **Parcial**: gemelo del invernadero hecho; no es universal todavía |
+| 5. Bioinstrumentación y hardware | Pendiente, bloqueado a propósito |
+| 6. Laboratorio experimental | Pendiente |
+| 7. IA y aprendizaje automático | Pendiente; hoy solo hay reglas declaradas como tales |
+| 8. Constructor visual | Pendiente |
+| 9. Bioinformática | Pendiente, y aislado del resto por decisión técnica |
+| 10. Agente científico | Pendiente |
+| 11. Automatización avanzada y robótica | Pendiente |
+| 12. Ecosistemas y sostenibilidad | **Parcial**: contabilidad de agua y energía hecha; falta por kilogramo y el resto |
+| 13. Geoespacial y satélite | Pendiente, con utilidad limitada ya documentada |
+| 14. Multi-laboratorio y academia | **Parcial**: el esquema ya es multiinstalación con roles |
+| 15. Validación y producción | Pendiente como fase final; la validación por sistema se hace dentro de cada fase |
+
+## 5. Siguiente tarea concreta
+
+**Subfase 2.2 — Biblioteca de cinética de reacción y transferencia.** Funciones puras con su
+explicación física y sus tests de propiedades: Monod, Michaelis-Menten, inhibición por sustrato y por
+producto, dependencia con la temperatura (Arrhenius y temperaturas cardinales), rendimientos y
+transferencia de oxígeno con kLa.
+
+Es la pieza que falta para que la subfase 3.1 (biorreactor) sea escribir balances en lugar de
+inventar ecuaciones, y no toca nada de lo que ya funciona.
+
+Criterios de aceptación en [TESTING.md](TESTING.md) y detalle en [ROADMAP.md](ROADMAP.md).
+
+## 6. Registro de avance
+
+| Fecha | Subfase | Resultado |
+|---|---|---|
+| 2026-12 | 1 completa | Arquitectura, esquema, catálogo, Docker |
+| 2026-12 | 2.1, 3.1 invernadero, 4.x gemelo, control y seguridad, interfaz | Aplicación completa con datos simulados; 98 tests |
+| 2026-12 | 2.1 motor genérico | `dynamics.py` y registro de sistemas; invernadero reescrito encima **con resultados idénticos cifra a cifra**; 109 tests |

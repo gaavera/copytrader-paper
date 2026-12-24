@@ -1,0 +1,86 @@
+# Decisiones técnicas y científicas
+
+Cada decisión con su motivo, su alternativa descartada y su fecha. Si una decisión se revierte, se
+añade una entrada nueva en lugar de borrar la anterior.
+
+## D-01 · Un solo modelo para simular y para el gemelo
+*Diciembre 2026.* El invernadero virtual, las proyecciones y el gemelo ejecutan exactamente las
+mismas ecuaciones. **Alternativa descartada:** un modelo «rápido» para el gemelo, que habría hecho
+imposible comparar escenarios con el histórico. **Consecuencia:** cualquier error del modelo se ve
+en todas partes, que es lo correcto.
+
+## D-02 · Medida y predicción son tipos distintos
+*Diciembre 2026.* `Reading` y `Estimate` son clases separadas, con tablas y restricciones propias.
+**Alternativa descartada:** un campo `source` en una sola tabla, que tarde o temprano se consulta
+sin filtrar y convierte una predicción en un dato.
+
+## D-03 · La API no acciona equipos
+*Diciembre 2026.* La API escribe órdenes pendientes; el motor, proceso aparte con cerrojo de aviso
+en PostgreSQL, las valida y ejecuta. **Motivo:** si la web se reinicia, el control sigue; y hay un
+solo punto por el que pasa todo lo que mueve un equipo. **Coste aceptado:** una orden manual tarda
+hasta un ciclo (5 s) en aplicarse.
+
+## D-04 · Sondeo en lugar de SSE
+*Diciembre 2026.* El frontend consulta cada 5 s y pausa cuando la pestaña no está visible.
+**Motivo:** con un ciclo de motor de 5 s no hay nada que ganar con un flujo abierto, y el sondeo
+sobrevive a un reinicio de la API sin lógica de reconexión. **Se revisará** si crece el número de
+instalaciones simultáneas.
+
+## D-05 · PostgreSQL con TimescaleDB opcional
+*Diciembre 2026.* Un solo almacén para relaciones y series. El esquema funciona sin la extensión; si
+está, se crean hipertablas. **Alternativa descartada:** InfluxDB, un segundo almacén sin necesidad a
+esta escala.
+
+## D-06 · El paso de integración se comprueba, no se adapta
+*Diciembre 2026.* RK4 con paso fijo y rechazo del paso que supere el límite de estabilidad.
+**Motivo:** un integrador adaptativo escondería el problema; aquí interesa que un paso imposible
+falle. **Se revisará** en la subfase 2.3, donde los sistemas rígidos sí necesitarán métodos
+implícitos.
+
+## D-07 · El término latente no es opcional
+*Diciembre 2026.* El balance térmico incluye la transpiración. **Evidencia:** omitirla sube el pico
+sin control de 45,8 a 50,8 °C en la comprobación numérica. Corrige el planteamiento inicial.
+
+## D-08 · El lux es informativo; los modelos usan PAR
+*Diciembre 2026.* La conversión depende de la lámpara (unos 54 lux por µmol/m²/s con sol, unos 83
+con sodio), así que mezclarlos produciría errores silenciosos [THIMIJAN-1983].
+
+## D-09 · Aprendizaje automático solo con datos reales
+*Diciembre 2026.* Entrenar con el simulador solo enseñaría a imitar nuestras ecuaciones. Lo
+entrenado con simulación, si llega a existir, se etiquetará como prueba de software. **Consecuencia
+visible:** dos fichas de `/models` aparecen como `pending`, sin versión.
+
+## D-10 · Modo `hardware` bloqueado
+*Diciembre 2026.* La aplicación se niega a arrancar en ese modo. Se desbloqueará con supervisor
+probado, confirmación de estado desde el dispositivo, parada de emergencia física y activación
+explícita de un administrador.
+
+## D-11 · El motor genérico se extrae, no se reescribe
+*Diciembre 2026.* `models/dynamics.py` nace sacando el integrador del invernadero, con un test que
+exige resultados **idénticos cifra a cifra**. **Alternativa descartada:** diseñar un motor genérico
+desde cero, que habría cambiado números sin que nadie supiera si para mejor.
+
+## D-12 · Todo sistema registrado declara sus limitaciones
+*Diciembre 2026.* El registro rechaza una ficha sin unidades, sin paso máximo o sin limitaciones.
+**Motivo:** un modelo sin límites declarados se acaba usando fuera de su rango.
+
+## D-13 · La bioinformática comparte infraestructura, no modelos
+*Diciembre 2026.* Entra en el roadmap como módulo aislado. **Motivo:** no es un sistema dinámico;
+unirla al motor de simulación empeoraría las dos partes. Corrige la recomendación anterior de
+descartarla por completo: se mantiene, pero sin integración forzada.
+
+## D-14 · El laboratorio experimental va antes que el hardware
+*Diciembre 2026.* Cambio de orden respecto al plan propuesto. **Motivo:** el laboratorio virtual no
+requiere comprar nada y sirve para diseñar los experimentos que luego justifican el hardware.
+
+## D-15 · La validación es por sistema, no una fase final
+*Diciembre 2026.* Cada modelo se valida al terminarlo; la fase 15 queda para plataforma y
+despliegue. **Motivo:** un modelo sin validar que alimenta otras cuatro fases propaga su error.
+
+## D-16 · El constructor visual empieza por un formato declarativo
+*Diciembre 2026.* Primero un YAML de compartimentos y flujos que compile a sistema ejecutable con
+comprobación de unidades; el lienzo nodal, después. **Motivo:** el valor está en el compilador.
+
+## D-17 · Sin integración continua en este repositorio
+*Diciembre 2026.* Añadirla tocaría la configuración de otro proyecto que vive en el mismo
+repositorio. Se resolverá al mover BIOSPHERE a repositorio propio.

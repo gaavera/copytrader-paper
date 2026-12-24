@@ -1,4 +1,4 @@
-"""Hace cumplir las reglas de dependencia de documentation/01-arquitectura.md."""
+"""Hace cumplir las reglas de dependencia de documentation/ARCHITECTURE.md."""
 
 import ast
 import re
@@ -42,7 +42,7 @@ def test_citations_exist_in_bibliography() -> None:
     documentation = ROOT / "documentation"
     known = set(
         re.findall(
-            r"^- \*\*\[([A-Z0-9-]+)\]\*\*", (documentation / "bibliografia.md").read_text("utf-8"), re.M
+            r"^- \*\*\[([A-Z0-9-]+)\]\*\*", (documentation / "REFERENCES.md").read_text("utf-8"), re.M
         )
     )
     assert known

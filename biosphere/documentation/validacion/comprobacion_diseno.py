@@ -1,7 +1,7 @@
 """Comprobación numérica del diseño de los modelos (Fase 1).
 
 NO es el motor de simulación: es un prototipo de una sola pieza que comprueba, antes de
-implementar nada, que las ecuaciones de 02-modelos-matematicos.md cierran sus balances,
+implementar nada, que las ecuaciones de SCIENTIFIC_MODELS.md cierran sus balances,
 convergen con el paso elegido y dan órdenes de magnitud plausibles. La Fase 2 lo sustituye
 por los paquetes `biosphere.models` y `biosphere.simulation`.
 

@@ -2,7 +2,7 @@
 
 Estado: fases 1 a 4, 7 y 8 construidas; fases 5, 6, 9 y 10 pendientes. Lo que ya existe en código se
 indica como **[hecho]**. Para lo que vendría después del invernadero, ver el [informe de
-expansión](05-expansion.md) y la [alineación académica](06-alineacion-academica.md).
+expansión](RESEARCH_EXPANSION.md) y la [alineación académica](ACADEMIC_ALIGNMENT.md).
 
 ## 1. Alcance
 
@@ -23,7 +23,7 @@ Un invernadero (varios en el esquema de datos) con diez sensores y ocho actuador
 | Refrigeración como simple `Q_cooling` | La evaporativa añade vapor, gasta agua y pierde eficacia con aire húmedo | Se acopla a los balances de vapor y agua |
 | Ventilar para enfriar | Solo enfría si fuera hace menos calor | El control comprueba el signo de `T_int − T_ext` |
 | El simulador permite variar CO2, pero no hay actuador de CO2 | Inconsistencia | En el gemelo es un escenario (consigna y coste). No se añade un noveno actuador en v1 |
-| Fase 2 (simulador) antes que Fase 5 (modelos) | El simulador necesita los modelos | Ver [plan](03-plan-de-fases.md): la Fase 2 implementa clima, agua y sales; la 5 añade biología y calibración |
+| Fase 2 (simulador) antes que Fase 5 (modelos) | El simulador necesita los modelos | Ver [plan](ROADMAP.md): la Fase 2 implementa clima, agua y sales; la 5 añade biología y calibración |
 | ML entrenado con el simulador | Solo aprendería a imitar nuestras ecuaciones | Se entrena y valida con datos reales públicos [AGC-2019]; lo entrenado con simulación se etiqueta como prueba de software |
 
 **Limitación asumida:** falta una malla de sombreo, habitual en clima mediterráneo. Es la primera ampliación recomendable.

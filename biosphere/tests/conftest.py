@@ -8,9 +8,19 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from biosphere.core.crops import CropProfile
+from biosphere.models.greenhouse import CropParameters
 from sqlalchemy import Engine, create_engine, make_url, text
+from yaml import safe_load
 
 ROOT = Path(__file__).parents[1]
+
+
+@pytest.fixture(scope="session")
+def tomato() -> CropParameters:
+    """Parámetros del tomate leídos del perfil publicado, no inventados en el test."""
+    profile = CropProfile.model_validate(safe_load((ROOT / "datasets/crops/tomato.yaml").read_text("utf-8")))
+    return CropParameters.from_profile(profile)
 
 
 @pytest.fixture(scope="session")

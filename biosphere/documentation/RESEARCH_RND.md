@@ -5,7 +5,7 @@ prometida: se estudian para decidir cuáles merecen entrar en versiones futuras.
 
 **Cómo se ha investigado.** Búsquedas bibliográficas desde este entorno, que bloquea la mayoría de
 sitios académicos: se han leído extractos, no artículos completos. Cada cifra que aparece aquí lleva
-su fuente en [bibliografía](bibliografia.md) con el nivel de comprobación. Donde no se ha encontrado
+su fuente en [bibliografía](REFERENCES.md) con el nivel de comprobación. Donde no se ha encontrado
 una cifra fiable, se dice; no se sustituye por una estimación propia presentada como dato.
 
 Para cada línea: utilidad, viabilidad, datos necesarios, complejidad, arquitectura, dependencias,

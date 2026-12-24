@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import NamedTuple, Self
 
 from biosphere.core.crops import CropProfile
+from biosphere.models.dynamics import StateSpec, integrate
 from biosphere.models.psychrometrics import (
     CO2_KG_PER_PPM,
     LATENT_HEAT,
@@ -17,6 +18,7 @@ from biosphere.models.psychrometrics import (
     saturation_pressure,
     vapour_density,
 )
+from biosphere.models.registry import SystemCard, register
 
 MODEL_VERSION = "invernadero-1.0"
 RHO_CP = 1.2 * 1005.0  # J/m³K
@@ -232,21 +234,47 @@ def _derivatives(
     ), fluxes
 
 
+STATES = (
+    StateSpec("air", "°C", "Temperatura del aire", -40.0, 90.0),
+    StateSpec("vapour", "kg/m³", "Vapor de agua del aire", 0.0, 0.3),
+    StateSpec("co2", "kg/m³", "CO2 del aire", 0.0, 0.02),
+    StateSpec("root", "°C", "Temperatura del sustrato", -40.0, 90.0),
+    StateSpec("water", "L/m²", "Agua en el sustrato", 0.0, None),
+    StateSpec("salt", "mS/cm·L/m²", "Sales disueltas", 0.0, None),
+    StateSpec("ph", "", "pH del sustrato", 0.0, 14.0),
+    StateSpec("biomass", "kg MS/m²", "Biomasa seca", 0.0, None),
+    StateSpec("tank", "L/m²", "Agua del depósito", 0.0, None),
+)
+
+
+SYSTEM = register(
+    SystemCard(
+        slug="invernadero",
+        title="Invernadero de cultivo",
+        version=MODEL_VERSION,
+        summary=(
+            "Un volumen de aire, un sustrato y un cultivo: balances de energía, vapor, CO2, agua, "
+            "sales y biomasa, con los equipos de clima y riego como entradas."
+        ),
+        states=STATES,
+        max_step_seconds=MAX_STEP_SECONDS,
+        parameters=("Perfil de cultivo con fuente por parámetro; estructura con valores de demostración."),
+        limitations=(
+            "Un solo nodo de aire: no hay gradientes verticales ni horizontales.",
+            "Sin malla de sombreo ni pantalla térmica.",
+            "El riesgo fúngico es un índice ambiental, no un diagnóstico.",
+            "Parámetros de literatura sin calibrar contra una instalación real.",
+        ),
+        discipline="Ingeniería de biosistemas agrícolas",
+    )
+)
+
+
 def step(
     x: State, u: Inputs, w: Outdoor, crop: CropParameters, s: Structure, dt: float
 ) -> tuple[State, Fluxes]:
     """Un paso RK4 con entradas constantes. Devuelve el estado y los flujos medios del paso."""
-    if not 0 < dt <= MAX_STEP_SECONDS:
-        raise ValueError(f"Paso de integración fuera de rango: {dt} s")
-    k1, f1 = _derivatives(x, u, w, crop, s)
-    k2, f2 = _derivatives(State._make(a + dt / 2 * k for a, k in zip(x, k1, strict=True)), u, w, crop, s)
-    k3, f3 = _derivatives(State._make(a + dt / 2 * k for a, k in zip(x, k2, strict=True)), u, w, crop, s)
-    k4, f4 = _derivatives(State._make(a + dt * k for a, k in zip(x, k3, strict=True)), u, w, crop, s)
-    state = State._make(
-        a + dt / 6 * (p + 2 * q + 2 * r + v) for a, p, q, r, v in zip(x, k1, k2, k3, k4, strict=True)
-    )
-    fluxes = Fluxes._make((a + 2 * b + 2 * c + d) / 6 for a, b, c, d in zip(f1, f2, f3, f4, strict=True))
-    return state, fluxes
+    return integrate(x, lambda y: _derivatives(y, u, w, crop, s), dt, MAX_STEP_SECONDS)
 
 
 def initial_state(

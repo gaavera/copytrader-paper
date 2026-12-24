@@ -64,7 +64,7 @@ simulation/
   environments/      ← el invernadero pasa a ser un entorno más, sin cambiar su código
 ```
 
-El detalle de la arquitectura de complementos está en el [informe de expansión](05-expansion.md).
+El detalle de la arquitectura de complementos está en el [informe de expansión](RESEARCH_EXPANSION.md).
 Aquí basta con la consecuencia: **la agricultura es el primer caso, no el límite**.
 
 ## 3. Módulo A: gemelo digital de biorreactor

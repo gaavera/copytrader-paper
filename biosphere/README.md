@@ -66,20 +66,24 @@ Sin esa variable, los tests de base de datos se omiten. Tras cambiar `schema.py`
 
 ## Documentación
 
-1. [Arquitectura](documentation/01-arquitectura.md): módulos, datos, control, seguridad y riesgos
-2. [Modelos matemáticos](documentation/02-modelos-matematicos.md): ecuaciones, hipótesis y límites
-3. [Plan de fases](documentation/03-plan-de-fases.md): qué está hecho y qué falta
-4. [Investigación de I+D](documentation/04-innovacion.md): doce líneas estudiadas y las tres recomendadas
-5. [Expansión](documentation/05-expansion.md): de invernadero a plataforma de sistemas biológicos
-6. [Alineación académica](documentation/06-alineacion-academica.md): correspondencia con el grado y módulos futuros
-7. [Bibliografía](documentation/bibliografia.md): fuentes y su nivel de comprobación
+1. [Especificación](documentation/PROJECT_SPEC.md): qué es, qué promete y qué se niega a hacer
+2. [Arquitectura](documentation/ARCHITECTURE.md): módulos, datos, control, seguridad y riesgos
+3. [Modelos científicos](documentation/SCIENTIFIC_MODELS.md): ecuaciones, hipótesis y límites
+4. [Roadmap maestro](documentation/ROADMAP.md): quince fases, dependencias y cambios de orden justificados
+5. [Estado real](documentation/PROGRESS.md): qué funciona, qué solo lo parece, deuda técnica y siguiente tarea
+6. [Decisiones técnicas](documentation/TECHNICAL_DECISIONS.md): cada decisión con su motivo
+7. [Pruebas](documentation/TESTING.md): estrategia y criterios de aceptación
+8. [Investigación de I+D](documentation/RESEARCH_RND.md): doce líneas estudiadas y las tres recomendadas
+9. [Expansión](documentation/RESEARCH_EXPANSION.md): catorce módulos y arquitectura de complementos
+10. [Alineación académica](documentation/ACADEMIC_ALIGNMENT.md): correspondencia con el grado
+11. [Bibliografía](documentation/REFERENCES.md): fuentes y su nivel de comprobación
 
 ## Estructura
 
 | Carpeta | Contenido |
 |---|---|
 | `core/` | Tipos, catálogos y contratos entre módulos |
-| `models/` | Ecuaciones biofísicas puras, sin base de datos ni API |
+| `models/` | Motor de integración genérico, registro de sistemas y ecuaciones biofísicas |
 | `simulation/` | Invernadero virtual, tiempo sintético y gemelo digital |
 | `iot/` | Instrumentos y control de calidad de las lecturas |
 | `automation/` | Controladores, supervisor de seguridad y recomendaciones |

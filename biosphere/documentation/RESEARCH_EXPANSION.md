@@ -95,7 +95,7 @@ hacer explícita esa frontera.
   cálculo de la tasa de dilución crítica.
 - **Evolución.** Inhibición por sustrato y producto, cultivo por lotes alimentados con perfil
   optimizado, limitación por oxígeno, escalado.
-- **Veredicto.** Alta utilidad académica y profesional (véase [alineación académica](06-alineacion-academica.md)).
+- **Veredicto.** Alta utilidad académica y profesional (véase [alineación académica](ACADEMIC_ALIGNMENT.md)).
 
 ## 5. Constructor visual de sistemas biológicos
 
@@ -133,7 +133,7 @@ hacer explícita esa frontera.
 
 ## 7. Visión artificial biológica
 
-- Ya analizada en el [informe de I+D](04-innovacion.md), líneas 1, 2, 4 y 5. Resumen: la estimación
+- Ya analizada en el [informe de I+D](RESEARCH_RND.md), líneas 1, 2, 4 y 5. Resumen: la estimación
   de biomasa y área foliar es viable con datos públicos [AGC-LETTUCE-2021]; la clasificación de
   enfermedades con conjuntos públicos de laboratorio no generaliza [NOYAN-2022].
 - **Encaje en la expansión.** La visión es una **fuente de observaciones** más: debe entrar por la
@@ -183,7 +183,7 @@ hacer explícita esa frontera.
 
 ## 11. Inteligencia de sostenibilidad
 
-- Analizada en el [informe de I+D](04-innovacion.md), línea 12.
+- Analizada en el [informe de I+D](RESEARCH_RND.md), línea 12.
 - **Arquitectura.** Agregación por ciclo sobre lo ya registrado: litros, kWh y gramos de fertilizante
   por kilogramo cosechado.
 - **Veredicto.** Barata, honesta mientras no se conviertan los consumos en CO₂ equivalente sin
@@ -380,7 +380,7 @@ separa un panel bonito de un instrumento científico.
 Es la expansión que saca el producto de la agricultura con el menor coste marginal: el mismo motor,
 otras ecuaciones. Monod, rendimientos, transferencia de oxígeno y modos de operación son el lenguaje
 de la biotecnología industrial, y conectan directamente con la formación y la salida profesional
-descritas en la [alineación académica](06-alineacion-academica.md).
+descritas en la [alineación académica](ACADEMIC_ALIGNMENT.md).
 
 Quedan fuera, con razón explícita: **ómicas** (otro proyecto), **robótica** (sin laboratorio es una
 maqueta), **borde y embebidos** (sin hardware no hay nada que demostrar) y el **editor visual** más

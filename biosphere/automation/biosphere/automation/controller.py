@@ -1,4 +1,4 @@
-"""Controlador automático. El método de cada lazo se justifica en 01-arquitectura.md, apartado 7."""
+"""Controlador automático. El método de cada lazo se justifica en ARCHITECTURE.md, apartado 7."""
 
 import math
 from collections.abc import Mapping

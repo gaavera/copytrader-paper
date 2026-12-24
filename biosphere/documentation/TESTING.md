@@ -1,0 +1,68 @@
+# Estrategia de pruebas
+
+Regla de fondo: **un test que solo comprueba que el código no revienta no sirve**. Lo que se prueba
+son propiedades que deben cumplirse por física, por matemáticas o por seguridad.
+
+## 1. Niveles
+
+| Nivel | Qué comprueba | Dónde |
+|---|---|---|
+| Propiedades matemáticas | Cierre de balances, estados estacionarios analíticos, orden de convergencia, estabilidad | `tests/test_models.py`, `tests/test_dynamics.py` |
+| Comportamiento físico | Calentar sube la temperatura; ventilar no enfría si fuera hace más calor; sustrato seco reduce transpiración | `tests/test_models.py` |
+| Seguridad | Un test por interbloqueo; todo actuador queda siempre decidido; equipo deshabilitado nunca recibe orden | `tests/test_automation.py` |
+| Control | Histéresis sin oscilación, lazo sin lectura válida no decide, iluminación que respeta la integral diaria | `tests/test_automation.py` |
+| Regresión numérica | Una refactorización no cambia ni un dígito | `tests/test_dynamics.py` |
+| Integración con base de datos | Esquema, migraciones, siembra, restricciones | `tests/test_database.py` |
+| Extremo a extremo del motor | Histórico, reanudación con hueco, órdenes, modos | `tests/test_engine.py` |
+| API | Permisos por rol, separación medida/predicción, códigos de error | `tests/test_api.py` |
+| Arquitectura | Reglas de importación entre módulos y citas existentes en la bibliografía | `tests/test_architecture.py` |
+| Diseño numérico | Balances y órdenes de magnitud en 30 días simulados | `documentation/validacion/comprobacion_diseno.py` |
+
+Estado actual: **109 tests** en verde, más la comprobación numérica.
+
+## 2. Cómo se ejecuta
+
+```bash
+export BIOSPHERE_TEST_DATABASE_URL=postgresql+psycopg://usuario:clave@localhost:5432/biosphere_test
+uv run pytest
+uv run ruff check . && uv run ruff format --check .
+uv run mypy core models simulation iot automation database backend
+uv run python documentation/validacion/comprobacion_diseno.py
+cd frontend && npx tsc --noEmit && npx eslint . && npx next build
+```
+
+Los tests de base de datos **borran** el esquema de la base indicada, que debe terminar en `_test`.
+Sin la variable, se omiten en lugar de fallar.
+
+## 3. Criterios de aceptación por tipo de módulo
+
+**Un modelo nuevo no se da por terminado sin:**
+
+1. Balance de materia y de energía cerrado a error de redondeo.
+2. Un resultado analítico reproducido por la simulación (estado estacionario, solución exacta de un
+   caso límite) o, si no existe, un caso publicado con su cita.
+3. Convergencia verificada: el resultado no cambia al reducir el paso.
+4. Rango de validez declarado y comprobado: fuera de él, el modelo falla o avisa, no devuelve un
+   número cualquiera.
+5. Ficha con limitaciones y origen de los parámetros.
+
+**Un controlador no se da por terminado sin:**
+
+1. Test de no oscilación alrededor de su umbral.
+2. Comportamiento definido cuando falta la lectura que necesita.
+3. Un test por interbloqueo que lo afecte.
+
+**Un modelo de aprendizaje automático no se dará por terminado sin:**
+
+1. Partición temporal o por compartimento, nunca aleatoria sobre muestras correlacionadas.
+2. Comparación contra una referencia trivial, publicada aunque salga perdiendo.
+3. Ficha con datos de entrenamiento, fecha, métrica y limitaciones.
+
+## 4. Lo que todavía no se prueba automáticamente
+
+| Hueco | Consecuencia | Plan |
+|---|---|---|
+| Frontend sin tests | Las regresiones visuales y de flujo se detectan a ojo | Pruebas de extremo a extremo con Playwright en la fase de validación |
+| Sin integración continua | Los tests dependen de ejecutarlos a mano | Se resuelve al mover el proyecto a repositorio propio |
+| Migraciones sin test de reversión | Una bajada podría fallar sin avisar | Añadir `downgrade` en el test de base de datos |
+| Rendimiento sin medir formalmente | Solo hay tiempos anotados a mano | Medición reproducible en la fase 15 |
