@@ -88,6 +88,13 @@ Requisito previo: el contrato de pasarela se introduce en la fase 4, antes de qu
 
 ### Fase 6 — Laboratorio experimental y analítica
 
+| Subfase | Qué incluye | Estado |
+|---|---|---|
+| 6.1 | Diseño en bloques, aleatorización, unidad experimental y potencia | **hecha** |
+| 6.2 | Informe reproducible del experimento, con diseño, análisis y procedencia | **siguiente** |
+| 6.3 | Cola de trabajos para escenarios masivos | pendiente |
+
+
 Diseño de experimentos, bloques y aleatorización, análisis con el compartimento como unidad
 experimental, informes reproducibles con semilla y versión de modelo, y ejecución masiva de
 escenarios con cola de trabajos.

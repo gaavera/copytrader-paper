@@ -14,6 +14,17 @@ Lo que se guarda incluye la versión del modelo, la marca de tiempo, la semilla 
 parámetros: un resultado que no se puede repetir no es un resultado.
 """
 
+from biosphere.experiments.design import Analysis, Assignment, Design, DesignError, analyse
 from biosphere.experiments.sweep import Point, Sweep, SweepResult, save
 
-__all__ = ["Point", "Sweep", "SweepResult", "save"]
+__all__ = [
+    "Analysis",
+    "Assignment",
+    "Design",
+    "DesignError",
+    "Point",
+    "Sweep",
+    "SweepResult",
+    "analyse",
+    "save",
+]

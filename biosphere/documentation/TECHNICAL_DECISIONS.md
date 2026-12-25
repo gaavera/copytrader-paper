@@ -182,3 +182,18 @@ Sería fácil añadir un interruptor en la interfaz. No se añade: aparentaría 
 no existe, que es justo lo que el proyecto prohíbe. El camino está escrito en ARCHITECTURE.md y pasa
 por una parada de emergencia física instalada y probada; mientras no exista, `SIMULATED` es el único
 modo que el programa admite.
+
+## D-29 · El análisis promedia por unidad experimental antes de comparar
+
+Podría aceptarse una lista plana de medidas y dejar al usuario la responsabilidad de agregar. No se
+hace: `analyse` exige saber en qué unidad se tomó cada dato, y promedia dentro de cada unidad antes
+de contar nada. La pseudorreplicación es el error más extendido en el trabajo de invernadero, y es
+mucho más barato impedirlo en el tipo que detectarlo al revisar un informe. Las dos cifras,
+unidades y submuestras, se publican juntas para que la diferencia se vea.
+
+## D-30 · La potencia se calcula con la t no central
+
+La aproximación normal que aparece en casi todos los manuales ($z_{1-\alpha/2}+z_{1-\beta}$) se
+queda corta justo donde se usa un invernadero experimental: con pocas unidades. Se resuelve con la t
+no central, que es la distribución real del contraste, y el resultado se comprobó contra valores de
+tabla conocidos (16 unidades por grupo, $1{,}0\sigma$; 64 unidades, $0{,}5\sigma$).

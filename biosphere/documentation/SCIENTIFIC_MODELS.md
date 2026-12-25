@@ -366,3 +366,34 @@ usando: lo que se pierde no es el dato, es la posibilidad de defenderlo. Por eso
 descarte. Y en modo simulado no hay nada que calibrar: un sensor virtual no deriva ni se ensucia, así
 que no se avisa de lo que no existe. Calibrar un modelo contra datos es otra cosa, y no se llama
 calibración de instrumento.
+
+## 20. Diseño de experimentos
+
+En [`experiments/design.py`](../experiments/biosphere/experiments/design.py). Un experimento de
+invernadero casi nunca falla en el análisis: falla antes, en dos sitios.
+
+**La unidad experimental.** Si el tratamiento se aplica a un compartimento entero, la unidad es el
+compartimento y no la planta. Medir cincuenta plantas en dos compartimentos no da $n = 100$, da
+$n = 2$ con cincuenta submuestras cada una. El error tiene nombre, pseudorreplicación, y es el más
+extendido en el trabajo de invernadero. Aquí lo impide el tipo: `analyse` exige saber en qué unidad
+se tomó cada dato, promedia dentro de cada unidad **antes** de comparar, y publica las dos cifras,
+`replicates` y `subsamples`, para que se vea la diferencia en vez de ocultarla.
+
+**La potencia.** La diferencia más pequeña que un diseño puede detectar se sabe antes de empezar:
+
+$$ \delta_{\min} = \sigma \sqrt{\tfrac{2}{n}} \cdot \lambda(\alpha, \text{potencia}, \nu) $$
+
+donde $\lambda$ sale de la **t no central**, que es la distribución que de verdad sigue el
+contraste, y no de la aproximación normal de los manuales, que se queda corta justo con pocas
+unidades. Comprobado contra resultados conocidos: con 16 unidades por grupo se detecta $1{,}03\sigma$
+y con 64, $0{,}50\sigma$ (valores de tabla: $1{,}0$ y $0{,}5$). Si $\delta_{\min}$ es mayor que el
+efecto que se espera, el experimento no se hace: se rediseña.
+
+**Bloques.** Un invernadero no es homogéneo. Un diseño en bloques completos al azar agrupa las
+unidades parecidas (una zona, una tanda) y sortea los tratamientos dentro de cada bloque, con lo que
+la variabilidad entre zonas sale de la comparación en vez de ensuciarla. Grados de libertad del
+error: $(t-1)(b-1)$, más los que añaden las unidades repetidas dentro de cada bloque.
+
+El análisis es un ANOVA con bloques sobre las medias por unidad. Cuando no queda dispersión residual
+—habitual con un modelo determinista— se devuelve $F$ infinito y se dice, en lugar de publicar un
+$p = 0$ que se leería como certeza.

@@ -18,6 +18,7 @@ son propiedades que deben cumplirse por física, por matemáticas o por segurida
 | Pasarela de dispositivo | Caducidad, enlace, confirmación, tiempo mínimo, parada, modo hardware bloqueado | `tests/test_gateway.py` |
 | Calibración | Un punto no da ganancia, deriva solo con dos, vencimiento y error esperado | `tests/test_calibration.py` |
 | Cadena completa con equipo | Orden recortada, caducada, válvula que se cierra sola, perro guardián | `tests/test_device.py` |
+| Diseño experimental | Bloque completo, sorteo repetible, submuestras que no inflan, potencia de tabla | `tests/test_design.py` |
 | Enlace MQTT real | Órdenes sin retener, estado retenido, testamento del equipo, basura descartada | `tests/test_mqtt.py` |
 | Gemelo y asimilación | Descriptor validado, mejora medida frente a simular a ciegas, bandas calibradas | `tests/test_twin.py`, `tests/test_assimilation.py`, `tests/test_forecast.py` |
 | Arquitectura | Reglas de importación entre módulos y citas existentes en la bibliografía | `tests/test_architecture.py` |

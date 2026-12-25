@@ -21,6 +21,7 @@ sin construir y así se declara en la propia aplicación.
 | Métodos numéricos (`models/numerics.py`) | Sistemas rígidos, estado estacionario y sensibilidad | `tests/test_numerics.py`: problemas con solución exacta |
 | Modelo de invernadero (`models/greenhouse.py`) | 9 estados: aire, vapor, CO2, sustrato, agua, sales, pH, biomasa y depósito | `tests/test_models.py`: cierre de balances, convergencia, signos de respuesta |
 | Invernadero virtual (`simulation/plant.py`) | Instrumentos con ruido, deriva y averías programables | Usado por el motor y por los tests de extremo a extremo |
+| Diseño de experimentos (`experiments/design.py`) | Bloques, sorteo con semilla, unidad experimental y diferencia detectable | `tests/test_design.py`: once reglas, potencia contra valores de tabla |
 | Agente del equipo (`iot/device.py`) | Lo que corre en la placa: límites propios, caducidad y perro guardián | `tests/test_device.py`: siete reglas, cadena entera contra mosquitto |
 | Calibración (`iot/calibration.py`) | Corrección, deriva y vencimiento a partir del historial de patrones | `tests/test_calibration.py`: quince reglas, con un punto no se afirma ganancia |
 | Enlace MQTT (`iot/mqtt.py`) | Temas, QoS, retenido y testamento sobre el mismo contrato | `tests/test_mqtt.py`: nueve reglas contra un mosquitto real |
@@ -37,7 +38,7 @@ sin construir y así se declara en la propia aplicación.
 | Interfaz (`frontend/`) | Diez secciones conectadas a la API real | Verificada a mano con capturas en escritorio, tableta y móvil |
 | Infraestructura | `docker compose up` con db, migraciones, api, motor y web | Probado de extremo a extremo |
 
-**Cifras actuales:** 300 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
+**Cifras actuales:** 311 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
 diseño con balances cerrados a error de redondeo.
 
 ## 2. Qué parece existir pero no es lo que aparenta
@@ -93,11 +94,10 @@ estorben, no errores.
 
 ## 5. Siguiente tarea concreta
 
-**Fase 6 — Analítica y bioinformática del cultivo.** Con el gemelo, la asimilación y la cadena hasta
-el equipo ya construidos, toca la capa que explica lo que pasa: series alineadas, correlaciones con
-sentido físico, detección de cambios de régimen y comparación entre ciclos. El criterio de salida es
-el de siempre: cada cifra publicada tiene que poder defenderse, y lo que sea una estimación se marca
-como estimación.
+**Subfase 6.2 — Informe reproducible del experimento.** Un experimento en silico que use el diseño
+de 6.1 de principio a fin: diseño declarado antes de empezar con su diferencia detectable, medidas
+tomadas con el modelo de instrumento (ruido declarado, no inventado), análisis y informe con semilla
+y versión de modelo. Criterio de salida: el informe se puede volver a generar y sale igual.
 
 **Lo que queda pendiente y declarado** de la fase 5: el firmware de ESP32 está escrito pero sin
 compilar ni probar en una placa, y el modo `hardware` sigue bloqueado a propósito. El frontend
@@ -125,3 +125,4 @@ todavía no muestra el estado de calibración ni permite registrar una.
 | 2026-12 | 5.2 MQTT | Pasarela MQTT con temas declarados, órdenes sin retener, estado retenido y testamento; probada contra mosquitto real; 272 tests |
 | 2026-12 | 5.3 Calibración | Historial de calibraciones por sensor, deriva y error esperado, avisos solo con equipo real; 293 tests |
 | 2026-12 | 5.4 Equipo | Agente de la placa con interbloqueos propios probado contra mosquitto; firmware ESP32 escrito y declarado sin probar; 300 tests |
+| 2026-12 | 6.1 Diseño | Bloques al azar, unidad experimental frente a submuestra y diferencia detectable con la t no central; 311 tests |
