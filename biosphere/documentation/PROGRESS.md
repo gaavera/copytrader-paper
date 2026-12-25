@@ -34,7 +34,7 @@ sin construir y así se declara en la propia aplicación.
 | Interfaz (`frontend/`) | Diez secciones conectadas a la API real | Verificada a mano con capturas en escritorio, tableta y móvil |
 | Infraestructura | `docker compose up` con db, migraciones, api, motor y web | Probado de extremo a extremo |
 
-**Cifras actuales:** 262 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
+**Cifras actuales:** 263 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
 diseño con balances cerrados a error de redondeo.
 
 ## 2. Qué parece existir pero no es lo que aparenta
@@ -56,7 +56,7 @@ Esta sección existe para que nadie se engañe leyendo la interfaz.
 
 | # | Problema | Riesgo | Propuesta |
 |---|---|---|---|
-| 1 | ~~`iot/` solo contiene control de calidad: no hay abstracción de pasarela~~ **resuelto en la 4.4**: el contrato y el guardián existen y están probados. Queda que el motor los use, que es la 5.1 | Al añadir hardware habría que modificar el motor | Hecho: contrato introducido antes de la fase de hardware |
+| 1 | ~~`iot/` solo contiene control de calidad y el motor habla directamente con el invernadero virtual~~ **resuelto** en las subfases 4.4 y 5.1 | Al añadir hardware habría que modificar el motor | Hecho: contrato antes del hardware, y el motor ya acciona a través de él |
 | 2 | `backend/engine.py` tiene 661 líneas y mezcla ciclo, alertas, contabilidad y persistencia | Difícil de extender a varios tipos de sistema | Separar en ciclo, alertas y contabilidad al empezar la fase 4 |
 | 3 | `backend/app.py` tiene 1104 líneas con todos los esquemas y rutas | Crecerá con cada módulo nuevo | Dividir por áreas (sesión, instalación, operación, modelos) |
 | 4 | El frontend no tiene tests automáticos | Una regresión visual o de flujo solo se detecta a ojo | Añadir pruebas de extremo a extremo (Playwright) en la fase de validación, y antes si el frontend crece |
@@ -90,11 +90,10 @@ estorben, no errores.
 
 ## 5. Siguiente tarea concreta
 
-**Subfase 5.1 — Encaminar el motor por la pasarela.** El motor acciona hoy el invernadero virtual
-directamente; debe hacerlo a través del guardián, también en modo simulado, para que el camino que
-se usará con hardware sea el único camino y esté probado desde el primer día. Criterio de salida:
-ninguna orden llega al invernadero virtual sin pasar por el guardián, y las órdenes rechazadas
-aparecen en la aplicación con su motivo.
+**Subfase 5.2 — Adaptador MQTT y cadena de señal.** La pasarela física habla por MQTT: temas,
+formato de mensaje, calidad de servicio, reconexión y confirmación de estado. Se implementa contra
+un intermediario local, no contra uno inventado, y el modo `hardware` sigue bloqueado: lo que se
+añade es una pasarela más que cumple el mismo contrato, no un camino nuevo.
 
 ## 6. Registro de avance
 
@@ -114,3 +113,4 @@ aparecen en la aplicación con su motivo.
 | 2026-12 | 4.2 asimilación | Filtro de Kalman de conjunto sobre el descriptor: 59 % menos de error con el modelo sesgado; lecturas inservibles rechazadas; 243 tests |
 | 2026-12 | 4.3 predicción | Bandas del conjunto, cobertura y CRPS; medido que un sesgo no se arregla ensanchando la banda; 252 tests |
 | 2026-12 | 4.4 pasarela | Contrato de dispositivo con autorización por tipo, confirmación y parada de emergencia; modo hardware bloqueado por construcción; **fase 4 cerrada**; 262 tests |
+| 2026-12 | 5.1 motor por la pasarela | Toda la actuación pasa por el guardián; una orden rechazada no se anota como aplicada; 263 tests |

@@ -76,8 +76,8 @@ puede verificar.
 
 | Subfase | Contenido | Estado |
 |---|---|---|
-| 5.1 | Encaminar el motor por la pasarela, también en modo simulado | **siguiente** |
-| 5.2 | Adaptador MQTT y cadena de señal | pendiente |
+| 5.1 | Encaminar el motor por la pasarela, también en modo simulado | **hecha** |
+| 5.2 | Adaptador MQTT y cadena de señal | **siguiente** |
 | 5.3 | Calibración y mantenimiento de instrumentos | pendiente |
 | 5.4 | ESP32 y Raspberry Pi; paso a modo hardware con parada física | pendiente |
 

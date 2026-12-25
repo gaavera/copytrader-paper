@@ -248,5 +248,11 @@ debe llevarlas a posición segura.
 construye sin las tres condiciones de la especificación (confirmación de estado por el dispositivo,
 parada de emergencia física y activación explícita de un administrador), y dice cuáles faltan.
 
-**Lo que todavía no está:** el motor acciona hoy el invernadero virtual directamente, sin pasar por
-la pasarela. Encaminarlo es la subfase 5.1.
+**El motor pasa por aquí** desde la subfase 5.1, también en modo simulado: `_set_level` construye
+una orden, la manda por el guardián y solo da el nivel por aplicado cuando la pasarela lo confirma.
+Lo que recibe el invernadero virtual es lo confirmado, no lo pedido.
+
+El orden importa: **primero el equipo, después el registro**. Si la pasarela rechaza la orden de un
+usuario, en la base de datos queda como rechazada, con el motivo entre sus notas, y el motivo
+aparece en la actividad de la aplicación. Al revés se anotaría como aplicada una orden que nunca
+llegó a mover nada, que es exactamente la clase de mentira que este proyecto no admite.

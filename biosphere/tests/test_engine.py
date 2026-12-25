@@ -13,6 +13,7 @@ from biosphere.database.schema import (
     CommandStatus,
     EngineState,
     Estimate,
+    Event,
     Greenhouse,
     ResourceUsage,
     Sensor,
@@ -161,6 +162,56 @@ def test_manual_command_is_applied_and_automatic_control_is_not(engine: Engine, 
     _advance(engine, prepared, runners, START + timedelta(minutes=20))
     with Session(engine) as session:
         assert session.get_one(EngineState, prepared).data["levels"][ActuatorType.FAN.value] == 1.0
+
+
+def test_nothing_reaches_the_greenhouse_without_the_gateway(engine: Engine, prepared: int) -> None:
+    """Con el enlace caído, una orden del usuario no mueve nada y se registra como rechazada."""
+    runners: dict[int, GreenhouseRunner] = {}
+    _advance(engine, prepared, runners, START)
+    runner = runners[prepared]
+    before = dict(runner.levels)
+    runner.gateway.disconnect(runner.ts)
+
+    with Session(engine) as session, session.begin():
+        session.get_one(Greenhouse, prepared).control_mode = ControlMode.MANUAL.value
+        actuator = session.scalar(
+            select(Actuator.id).where(
+                Actuator.greenhouse_id == prepared, Actuator.type == ActuatorType.FAN.value
+            )
+        )
+        session.add(
+            ActuatorCommand(
+                actuator_id=actuator, origin="user", status=CommandStatus.PENDING.value, requested_level=1.0,
+                reason="prueba", username="sin-enlace", issued_at=START,
+                expires_at=START + timedelta(minutes=5),
+            )
+        )  # fmt: skip
+    _advance(engine, prepared, runners, START + timedelta(minutes=2))
+
+    with Session(engine) as session:
+        command = session.scalar(select(ActuatorCommand).where(ActuatorCommand.username == "sin-enlace"))
+        refusals = session.scalars(select(Event).where(Event.kind == "command_refused")).all()
+    assert runners[prepared].levels == before  # el invernadero no se ha enterado de nada
+    assert command is not None
+    assert command.status == CommandStatus.REJECTED.value  # y la orden no se apunta como aplicada
+    assert command.applied_level is None
+    assert refusals and "Sin enlace" in refusals[0].message
+
+    # Al recuperar el enlace, la siguiente orden sí llega
+    runners[prepared].gateway.reconnect(runners[prepared].ts)
+    with Session(engine) as session, session.begin():
+        session.add(
+            ActuatorCommand(
+                actuator_id=actuator, origin="user", status=CommandStatus.PENDING.value, requested_level=1.0,
+                reason="prueba", username="con-enlace", issued_at=START + timedelta(minutes=2),
+                expires_at=START + timedelta(minutes=10),
+            )
+        )  # fmt: skip
+    _advance(engine, prepared, runners, START + timedelta(minutes=4))
+    with Session(engine) as session:
+        command = session.scalar(select(ActuatorCommand).where(ActuatorCommand.username == "con-enlace"))
+    assert command is not None and command.status == CommandStatus.APPLIED.value
+    assert runners[prepared].levels[ActuatorType.FAN] == 1.0
 
 
 def test_assisted_mode_proposes_without_acting(engine: Engine, prepared: int) -> None:

@@ -19,9 +19,9 @@ from biosphere.automation.controller import Controller, Decision, Outside
 from biosphere.automation.safety import SafetyContext, supervise
 from biosphere.automation.settings import ControlSettings, Setpoints
 from biosphere.backend.config import Settings
-from biosphere.core.actuators import ActuatorType, ControlMode
+from biosphere.core.actuators import ACTUATORS, ActuatorType, ControlMode
 from biosphere.core.crops import CropProfile
-from biosphere.core.ports import CommandOrigin
+from biosphere.core.ports import Command, CommandOrigin
 from biosphere.core.provenance import Provenance, Quality
 from biosphere.core.variables import Variable
 from biosphere.database.schema import (
@@ -43,7 +43,9 @@ from biosphere.database.schema import (
     SensorReading,
     WeatherObservation,
 )
+from biosphere.iot.gateway import CommandRefused, GatewayGuard
 from biosphere.iot.quality import QualityMonitor
+from biosphere.iot.simulated import SimulatedGateway
 from biosphere.models.greenhouse import (
     MODEL_VERSION,
     CropParameters,
@@ -69,6 +71,11 @@ LOCK_KEY = 0x42494F  # un solo motor por base de datos
 PROPOSAL_MINUTES = 15
 #: Variación mínima para registrar una decisión o proponerla.
 SIGNIFICANT = 0.1
+#: Segundos mínimos entre dos órdenes distintas al mismo equipo, en tiempo simulado. Protege al
+#: equipo; los tiempos de proceso (arranques de refrigeración, iluminación) los pone el supervisor.
+DEVICE_DWELL_SECONDS = 5.0
+#: Validez de una orden del motor. Si la pasarela no la entrega antes, no se entrega.
+COMMAND_TTL_SECONDS = 60
 
 LABELS: dict[Variable, str] = {
     Variable.AIR_TEMPERATURE: "Temperatura",
@@ -130,6 +137,10 @@ class GreenhouseRunner:
             self._event("engine_start", "info", "Primer arranque: se calcula el histórico simulado", self.ts)
         # Los equipos arrancan sin restricción de tiempo mínimo en el instante SIMULADO inicial
         self.since = dict.fromkeys(ActuatorType, self.ts - timedelta(days=1))
+        # Toda la actuación pasa por la pasarela, también en modo simulado: el camino que se usará
+        # con hardware es el único camino, y así está probado desde el primer día.
+        self.gateway = SimulatedGateway(self.ts)
+        self.link = GatewayGuard(self.gateway, dwell_seconds=DEVICE_DWELL_SECONDS)
         self._load(session, greenhouse, state)
         self.controller.light_integral = light
         if saved is not None:
@@ -271,7 +282,19 @@ class GreenhouseRunner:
             level = min(verdict.level, self.actuators[kind].max_level)
             self.notes[kind] = verdict.notes
             if kind in requested:
-                self._resolve(requested[kind], level, verdict.notes, now)
+                origin = CommandOrigin.USER
+            elif automatic and kind in decisions:
+                origin = decisions[kind].origin
+            else:
+                origin = CommandOrigin.SAFETY
+            # Primero el equipo, después el registro: si la pasarela rechaza la orden, lo que se
+            # anota es un rechazo. Al revés se anotaría como aplicado algo que no llegó a moverse.
+            refusal = self._set_level(kind, level, now, origin)
+            if kind in requested:
+                self._resolve(requested[kind], level, verdict.notes, now, refusal)
+            if refusal:
+                continue
+            if kind in requested:
                 self.manual[kind] = level
             elif automatic and kind in decisions:
                 self._log_decision(kind, decisions[kind], level, verdict.notes, now)
@@ -279,7 +302,7 @@ class GreenhouseRunner:
                 note = "; ".join(verdict.notes) or "Límite de seguridad"
                 self._record(kind, CommandOrigin.SAFETY, self.manual[kind], level, note, {}, now)
                 self.manual[kind] = level
-            self._set_level(kind, level, now)
+        # Lo que recibe el invernadero es lo que la pasarela confirmó, no lo que se pidió
         self.plant.apply(self.levels)
         if self.mode is ControlMode.ASSISTED and not catching_up:
             self._propose(session, decisions, context, now)
@@ -329,20 +352,51 @@ class GreenhouseRunner:
 
     # --- actuación ---------------------------------------------------------------------
 
-    def _set_level(self, kind: ActuatorType, level: float, now: datetime) -> None:
+    def _set_level(
+        self, kind: ActuatorType, level: float, now: datetime, origin: CommandOrigin = CommandOrigin.RULE
+    ) -> str:
+        """Lleva un equipo a un nivel **a través de la pasarela**, nunca directamente.
+
+        El nivel solo se da por aplicado cuando la pasarela lo confirma. Si el guardián rechaza la
+        orden (enlace caído, parada, tiempo mínimo del equipo), el nivel no cambia y queda constancia
+        del motivo: el operador debe poder ver por qué no se movió nada.
+
+        Devuelve el motivo del rechazo, o una cadena vacía si el equipo quedó donde se pedía.
+        """
         if level == self.levels[kind]:
-            return
-        if (level > 0) != (self.levels[kind] > 0):
-            self.since[kind] = now
-        self.levels[kind] = level
+            return ""
         actuator = self.actuators[kind]
+        order = Command(
+            actuator_id=str(actuator.id),
+            actuator=kind,
+            level=level,
+            origin=origin,
+            reason=f"Nivel objetivo {level:.0%}",
+            issued_at=now,
+            expires_at=now + timedelta(seconds=COMMAND_TTL_SECONDS),
+        )
+        try:
+            acknowledgement = self.link.send(order, now)
+        except CommandRefused as refused:
+            self._event("command_refused", "warning", f"{ACTUATORS[kind].label}: {refused}", now)
+            return str(refused)
+        if not acknowledgement.accepted:
+            detail = acknowledgement.detail or "la pasarela no aceptó la orden"
+            self._event("command_refused", "warning", f"{ACTUATORS[kind].label}: {detail}", now)
+            return detail
+
+        applied = acknowledgement.level
+        if (applied > 0) != (self.levels[kind] > 0):
+            self.since[kind] = now
+        self.levels[kind] = applied
         self._add(
             ActuatorState,
             actuator_id=actuator.id,
             ts=now,
-            level=level,
-            power_w=level * actuator.rated_power_w,
+            level=applied,
+            power_w=applied * actuator.rated_power_w,
         )
+        return ""
 
     def _log_decision(
         self, kind: ActuatorType, decision: Decision, level: float, notes: tuple[str, ...], now: datetime
@@ -398,13 +452,23 @@ class GreenhouseRunner:
             latest[kinds[command.actuator_id]] = command
         return latest
 
-    def _resolve(self, command: ActuatorCommand, level: float, notes: tuple[str, ...], now: datetime) -> None:
+    def _resolve(
+        self,
+        command: ActuatorCommand,
+        level: float,
+        notes: tuple[str, ...],
+        now: datetime,
+        refusal: str = "",
+    ) -> None:
+        """Cierra una orden del usuario diciendo la verdad: aplicada solo si el equipo se movió."""
         kind = ActuatorType(next(a.type for a in self.actuators.values() if a.id == command.actuator_id))
-        blocked = bool(notes) and level == self.levels[kind] and level != command.requested_level
+        blocked = bool(refusal) or (
+            bool(notes) and level == self.levels[kind] and level != command.requested_level
+        )
         command.status = (CommandStatus.REJECTED if blocked else CommandStatus.APPLIED).value
         command.applied_level = None if blocked else level
         command.resolved_at = now
-        command.evidence = command.evidence | {"notes": list(notes)}
+        command.evidence = command.evidence | {"notes": [*notes, *([refusal] if refusal else [])]}
 
     def _propose(
         self, session: Session, decisions: dict[ActuatorType, Decision], context: SafetyContext, now: datetime
