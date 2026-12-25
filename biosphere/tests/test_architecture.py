@@ -13,6 +13,7 @@ ALLOWED: dict[str, set[str]] = {
     "iot": {"core"},
     "simulation": {"core", "models", "automation"},
     "intelligence": {"core", "models"},
+    "experiments": {"core", "models", "simulation", "automation"},
     "database": {"core"},
     "backend": {"core", "models", "automation", "iot", "simulation", "intelligence", "database"},
 }

@@ -13,6 +13,7 @@ sin construir y así se declara en la propia aplicación.
 |---|---|---|
 | Motor numérico (`models/dynamics.py`) | RK4 genérico con paso acotado, dominio de estados con unidades, registro de sistemas | `tests/test_dynamics.py`: regresión cifra a cifra, orden 4 verificado, fichas incompletas rechazadas |
 | Cinética y oxígeno (`models/kinetics.py`) | Monod, Michaelis-Menten, inhibiciones, temperatura, rendimientos, saturación y kLa | `tests/test_kinetics.py`: máximos, límites y pendientes analíticos |
+| Experimentos (`experiments/`) | Barridos en paralelo con procedencia guardada en CSV y JSON | `tests/test_experiments.py`; ejemplo ejecutable comprobado a mano |
 | Métodos numéricos (`models/numerics.py`) | Sistemas rígidos, estado estacionario y sensibilidad | `tests/test_numerics.py`: problemas con solución exacta |
 | Modelo de invernadero (`models/greenhouse.py`) | 9 estados: aire, vapor, CO2, sustrato, agua, sales, pH, biomasa y depósito | `tests/test_models.py`: cierre de balances, convergencia, signos de respuesta |
 | Invernadero virtual (`simulation/plant.py`) | Instrumentos con ruido, deriva y averías programables | Usado por el motor y por los tests de extremo a extremo |
@@ -25,7 +26,7 @@ sin construir y así se declara en la propia aplicación.
 | Interfaz (`frontend/`) | Diez secciones conectadas a la API real | Verificada a mano con capturas en escritorio, tableta y móvil |
 | Infraestructura | `docker compose up` con db, migraciones, api, motor y web | Probado de extremo a extremo |
 
-**Cifras actuales:** 140 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
+**Cifras actuales:** 144 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
 diseño con balances cerrados a error de redondeo.
 
 ## 2. Qué parece existir pero no es lo que aparenta
@@ -81,8 +82,10 @@ estorben, no errores.
 
 ## 5. Siguiente tarea concreta
 
-**Subfase 2.4 — Experimentos sin interfaz.** Barridos de parámetros reproducibles desde Python, con
-los resultados en CSV y un registro de versión, parámetros y semilla.
+**Subfase 3.2 — Biorreactor.** Modos discontinuo, semicontinuo y continuo sobre el motor genérico y
+la cinética ya construidos, con oxígeno disuelto. Criterio de salida: balance de carbono cerrado,
+estado estacionario del quimiostato igual al analítico (μ = D, S\* = Ks·D/(μmax − D)) y lavado por
+encima de la dilución crítica.
 
 ## 6. Registro de avance
 
@@ -93,3 +96,4 @@ los resultados en CSV y un registro de versión, parámetros y semilla.
 | 2026-12 | 2.1 motor genérico | `dynamics.py` y registro de sistemas; invernadero reescrito encima **con resultados idénticos cifra a cifra**; 109 tests |
 | 2026-12 | 2.2 cinética | `kinetics.py`: doce funciones contrastadas con resultados analíticos; 134 tests |
 | 2026-12 | 2.3 métodos numéricos | `numerics.py`: sistemas rígidos, estado estacionario con estabilidad y sensibilidad; 140 tests |
+| 2026-12 | 2.4 experimentos | Paquete `experiments/` y barrido de ejemplo: 36 casos en 10,6 s; fase 2 completa; 144 tests |

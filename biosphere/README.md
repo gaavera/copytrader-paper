@@ -83,7 +83,8 @@ Sin esa variable, los tests de base de datos se omiten. Tras cambiar `schema.py`
 | Carpeta | Contenido |
 |---|---|
 | `core/` | Tipos, catálogos y contratos entre módulos |
-| `models/` | Motor de integración genérico, registro de sistemas y ecuaciones biofísicas |
+| `models/` | Motor de integración, registro de sistemas, cinética, métodos numéricos y ecuaciones |
+| `experiments/` | [Barridos de parámetros](experiments/README.md) ejecutables desde Python |
 | `simulation/` | Invernadero virtual, tiempo sintético y gemelo digital |
 | `iot/` | Instrumentos y control de calidad de las lecturas |
 | `automation/` | Controladores, supervisor de seguridad y recomendaciones |

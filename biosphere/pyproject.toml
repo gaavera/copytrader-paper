@@ -28,11 +28,11 @@ build-backend = "hatchling.build"
 # Cada carpeta aporta un subpaquete del espacio de nombres `biosphere` (PEP 420).
 # Al crear un módulo nuevo hay que añadirlo aquí y en mypy_path.
 [tool.hatch.build]
-dev-mode-dirs = ["core", "models", "automation", "iot", "simulation", "database", "backend"]
+dev-mode-dirs = ["core", "models", "experiments", "automation", "iot", "simulation", "database", "backend"]
 
 [tool.hatch.build.targets.wheel]
-only-include = ["core/biosphere", "models/biosphere", "automation/biosphere", "iot/biosphere", "simulation/biosphere", "database/biosphere", "backend/biosphere"]
-sources = ["core", "models", "automation", "iot", "simulation", "database", "backend"]
+only-include = ["core/biosphere", "models/biosphere", "experiments/biosphere", "automation/biosphere", "iot/biosphere", "simulation/biosphere", "database/biosphere", "backend/biosphere"]
+sources = ["core", "models", "experiments", "automation", "iot", "simulation", "database", "backend"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -56,7 +56,7 @@ plugins = ["pydantic.mypy"]
 strict = true
 namespace_packages = true
 explicit_package_bases = true
-mypy_path = "core:models:automation:iot:simulation:database:backend"
+mypy_path = "core:models:experiments:automation:iot:simulation:database:backend"
 
 [[tool.mypy.overrides]]
 module = "scipy.*"
