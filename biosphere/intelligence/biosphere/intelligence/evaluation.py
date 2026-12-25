@@ -85,7 +85,10 @@ def skill(model: Score, reference: Score) -> float:
 
 @dataclass(frozen=True, slots=True)
 class Split:
-    """Corte temporal de una serie: entrenamiento, hueco y prueba, en ese orden y sin mezclar."""
+    """Corte de los datos: entrenamiento, hueco y prueba, en ese orden y sin mezclar.
+
+    `gap` es cero cuando el corte es por grupos: ahí la separación la da el grupo, no el tiempo.
+    """
 
     train: Indices
     test: Indices
@@ -116,6 +119,38 @@ def temporal_split(n: int, horizon: int, *, test_fraction: float = 0.3) -> Split
         )
     return Split(
         train=np.arange(train_end, dtype=np.intp), test=np.arange(cut, n, dtype=np.intp), gap=horizon
+    )
+
+
+def group_split(groups: Sequence[int] | Indices | Array, *, test_fraction: float = 0.3) -> Split:
+    """Reparte **grupos enteros**, nunca muestras sueltas de un grupo.
+
+    Hace falta cuando varias filas comparten la misma unidad de muestreo: todos los días de una misma
+    temporada, todas las plantas de un mismo compartimento. Partir por filas metería la misma
+    temporada en los dos lados, y entonces lo que se mide no es si el modelo predice una temporada
+    nueva, sino si reconoce una que ya ha visto. Es la misma lección de la unidad experimental del
+    diseño de experimentos (SCIENTIFIC_MODELS.md, apartado 20), aplicada a la validación.
+
+    Los grupos se reparten por orden de aparición, no al azar: si llevan un orden temporal —y las
+    temporadas lo llevan— el conjunto de prueba queda después del de entrenamiento, como debe ser.
+    """
+    labels = np.asarray(groups)
+    if labels.ndim != 1 or labels.size == 0:
+        raise EvaluationError("Los grupos son una lista de etiquetas, una por fila")
+    if not 0.1 <= test_fraction <= 0.5:
+        raise EvaluationError(f"La fracción de prueba va de 0,1 a 0,5: {test_fraction}")
+    _, first = np.unique(labels, return_index=True)
+    ordered = labels[np.sort(first)]
+    if len(ordered) < 3:
+        raise EvaluationError(f"Con {len(ordered)} grupos no se puede repartir nada: hacen falta tres")
+    cut = max(1, round(len(ordered) * (1 - test_fraction)))
+    cut = min(cut, len(ordered) - 1)  # siempre queda al menos un grupo para probar
+    held = set(ordered[cut:].tolist())
+    in_test = np.isin(labels, list(held))
+    return Split(
+        train=np.flatnonzero(~in_test).astype(np.intp),
+        test=np.flatnonzero(in_test).astype(np.intp),
+        gap=0,
     )
 
 

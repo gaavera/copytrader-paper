@@ -136,3 +136,23 @@ un patrón, no la estadística. El porqué de cada número está en SCIENTIFIC_M
 ```bash
 uv run python -m biosphere.experiments.sensor_watch
 ```
+
+## ¿Desde qué día se puede anunciar la cosecha?
+
+`harvest_forecast.py` no contesta «cuánto va a cosechar esta finca»: para eso harían falta cosechas
+reales. Mide **cuánta información del ciclo hace falta** para que la predicción valga más que la
+media histórica, que es una propiedad del procedimiento.
+
+Empieza comprobando que hay algo que predecir: con el manejo fijo la cosecha simulada varía un 1,7 %
+entre temporadas, y con el manejo sorteado un 14 %. Luego mide lo que cuesta repartir mal —por
+temporadas enteras, 0,116 kg/m²; con las mismas filas al azar, 0,086, un 26 % más bajo y mentira— y
+compara cuatro predictores en cuatro días del ciclo.
+
+El error del día 40 ronda el 1 % de la cosecha media, y eso **no es una promesa de precisión**: mide
+que dentro del simulador la cosecha es casi una función del estado y del manejo. Por eso no hay
+predictor de cosecha en la aplicación. El porqué está en SCIENTIFIC_MODELS.md, apartado 25, y la
+decisión en TECHNICAL_DECISIONS.md, D-38.
+
+```bash
+uv run python -m biosphere.experiments.harvest_forecast   # unos 55 s
+```

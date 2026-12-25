@@ -519,3 +519,46 @@ desvío que crezca más despacio que su ventana, y una deriva lenta de sensor es
 la herramienta correcta es la calibración contra patrón (apartado 19), que la mide en una tarde. Los
 dos métodos no compiten: la calibración dice dónde está el sensor el día que se calibra, y esto dice
 qué pasa entre dos calibraciones.
+
+## 25. Anunciar la cosecha antes de recogerla
+
+La pregunta que **no** se contesta aquí es «¿cuánto va a cosechar esta finca?». Para eso harían falta
+cosechas reales, y no las hay. Lo que sí se puede medir es **cuánta información del ciclo hace falta**
+para que la predicción valga más que la media histórica, y eso es una propiedad del procedimiento.
+
+**Lo primero es comprobar que hay algo que predecir.** Si solo cambia el tiempo, la cosecha simulada
+varía un **1,7 %** entre temporadas: con esa variación la media histórica ya acierta y cualquier
+modelo parece magnífico sin serlo. Si cambia también el manejo —cada cuánto se riega, cuánto se
+ventila, con qué EC—, la variación sube al **14 %**. Por eso las temporadas se generan con el manejo
+sorteado, que es lo que pasa entre fincas y entre campañas.
+
+**La unidad de muestreo es la temporada, no el día.** Los cuarenta y un días de una temporada
+comparten su cosecha, así que basta un día en el lado de prueba para que el modelo ya haya visto la
+respuesta. Medido: repartiendo por temporadas enteras el error es de **0,116 kg/m²**; repartiendo las
+mismas filas al azar sale **0,086**, un **26 % más bajo y mentira**. Es la misma lección de la unidad
+experimental del apartado 20, aplicada a la validación, y es lo que hace `group_split`.
+
+**El ciclo no es homogéneo.** Un solo modelo lineal para todos los días es entre dos y cinco veces
+peor que uno ajustado a cada día del ciclo:
+
+| Día del ciclo | Un modelo | Por día | Media histórica | Regla de tres |
+|---|---|---|---|---|
+| 10 | 0,170 | 0,076 | 0,215 | 0,155 |
+| 20 | 0,114 | 0,046 | 0,215 | 0,111 |
+| 30 | 0,080 | 0,021 | 0,215 | 0,072 |
+| 40 | 0,069 | 0,014 | 0,215 | 0,036 |
+
+(RMSE en kg frescos/m², sobre doce temporadas guardadas aparte.)
+
+**El modelo por día tiene un límite duro: necesita más temporadas que coeficientes.** Con siete
+coeficientes y nueve temporadas, el ajuste pasa por todos los puntos y la predicción de una temporada
+nueva se va a 9 kg/m² sobre una cosecha de kilo y medio. El experimento publica cuántas filas por
+coeficiente tiene y avisa por debajo de tres.
+
+**Qué no dice esta tabla.** Que el error del día 40 sea el 1 % de la cosecha media no es una promesa
+de precisión. Con el manejo fijo la variación es del 1,7 %, así que dentro del simulador la cosecha es
+casi una función del estado y del manejo, y una regresión la recupera: eso no es predecir una cosecha,
+es recuperar el modelo. Un invernadero real varía mucho más, porque tiene plagas, fallos de riego,
+suelo desigual y plantas distintas entre sí, y nada de eso está en el modelo. **No se publica un
+predictor de cosecha en la aplicación**: lo que queda establecido es el procedimiento con el que se
+evaluará el día que haya cosechas reales.

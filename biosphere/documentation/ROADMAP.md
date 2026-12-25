@@ -105,7 +105,7 @@ escenarios con cola de trabajos.
 |---|---|---|
 | 7.1 | Evaluación honesta: división temporal con hueco, referencias triviales, destreza y ficha | **hecha** |
 | 7.2 | Detección de anomalías multivariable en la cadena de sensores | **hecha** |
-| 7.3 | Predicción de cosecha y de estrés, con datos reales cuando los haya | **siguiente** |
+| 7.3 | Predicción de cosecha y de estrés, con datos reales cuando los haya | **hecha** (el procedimiento; el predictor espera datos reales) |
 | 7.4 | Optimización bayesiana y control predictivo | pendiente |
 | 7.5 | Visión artificial como un sensor más: biomasa y área foliar antes que enfermedades | pendiente |
 

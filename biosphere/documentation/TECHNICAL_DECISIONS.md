@@ -351,3 +351,29 @@ tasa de falsas alarmas.
 **Lo que no cubre.** No dice *qué* sensor miente cuando hay varios implicados: dice que la relación
 se ha roto. Aislar el culpable pide reconstruir cada variable desde las demás y comparar residuos, y
 eso no se publica hasta poder medir con qué acierto lo hace.
+
+## D-38 · La predicción de cosecha se construye, se mide y no se publica
+
+La fase pedía predicción de cosecha. Lo que se entrega es el **procedimiento** de evaluarla, no un
+predictor en la aplicación, y la razón está medida: con el manejo fijo, dos temporadas simuladas con
+tiempo distinto difieren un 1,7 %. Dentro del simulador la cosecha es casi una función del estado y
+del manejo, así que una regresión la recupera y el error sale pequeño por construcción. Enseñar ese
+número en una pantalla, al lado de una cifra de cosecha, sería dar por validado lo que no lo está.
+
+Lo que sí se publica, porque sirve el día que haya cosechas reales:
+
+- `group_split`, que reparte temporadas enteras. El coste de no hacerlo está medido: 26 % de error
+  escondido.
+- Las dos referencias que hay que batir: la media de las temporadas anteriores y la regla de tres
+  sobre la biomasa del día. La segunda es dura al final del ciclo y ninguna de las dos es gratis.
+- El aviso de filas por coeficiente, para que un ajuste sin datos suficientes no pase por bueno.
+
+**Por qué no se entrena con las temporadas que el motor ya simula.** Sería fácil y daría una pantalla
+con un número. Pero el motor simula con el mismo modelo que generaría los datos de entrenamiento, así
+que el predictor aprendería a reproducir el simulador y la aplicación mostraría dos veces la misma
+cuenta, una de ellas disfrazada de predicción. Mientras la procedencia sea `simulated`, la proyección
+mecanicista ya da esa cifra, y la da con su modelo a la vista.
+
+**Qué desbloquea esto.** El día que una instalación registre cosechas reales, la evaluación no hay que
+inventarla: se cambian los datos y el veredicto sale solo. Si el modelo no bate a la regla de tres, se
+dice.

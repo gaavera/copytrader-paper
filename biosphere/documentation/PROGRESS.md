@@ -38,7 +38,7 @@ sin construir y así se declara en la propia aplicación.
 | Interfaz (`frontend/`) | Diez secciones conectadas a la API real | Verificada a mano con capturas en escritorio, tableta y móvil |
 | Infraestructura | `docker compose up` con db, migraciones, api, motor y web | Probado de extremo a extremo |
 
-**Cifras actuales:** 400 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
+**Cifras actuales:** 411 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
 diseño con balances cerrados a error de redondeo.
 
 ## 2. Qué parece existir pero no es lo que aparenta
@@ -94,15 +94,18 @@ estorben, no errores.
 
 ## 5. Siguiente tarea concreta
 
-**Subfase 7.3 — predicción de cosecha y de estrés.** Es la primera que choca de frente con el límite
-de fondo: sin datos reales, un modelo de cosecha predice la cosecha del modelo. Antes de escribir
-nada hay que decidir qué se puede afirmar con datos simulados y qué no, porque aquí la tentación de
-pasar una simulación por una validación es máxima.
+**Subfase 7.4 — explicaciones en lenguaje natural de lo que pasa en la instalación.** Hay que fijar
+primero qué puede decir y qué no: explicar un resultado sí, inventar una medición o decidir un control
+no. La regla de la especificación es tajante y no se negocia.
 
 **Lo que no tiene interfaz todavía**, y está declarado: ni la cola de trabajos (6.3) ni la vigilancia
-de sensores (7.2) se ven en el frontend. La vigilancia, además, no está enganchada al motor: vive en
-un experimento que se ejecuta a mano. Engancharla exige decidir antes qué se hace con una alarma, y
-eso toca al supervisor de seguridad, no al ML.
+de sensores (7.2) se ven en el frontend. La vigilancia tampoco está enganchada al motor: vive en un
+experimento que se ejecuta a mano, y engancharla exige decidir antes qué se hace con una alarma, lo
+que toca al supervisor de seguridad y no al ML.
+
+**De la 7.3 no se publica predictor**: el procedimiento de evaluación está construido y medido, pero
+no hay pantalla de cosecha prevista, porque con datos simulados el error mediría el simulador y no la
+capacidad de predecir. Queda a la espera de cosechas reales.
 
 **Pendiente de la 6.3, declarado:** la cola no tiene interfaz. Se encola y se consulta por la API, y
 el frontend todavía no la muestra. No se ha hecho una pantalla porque no habría nada que enseñar
@@ -142,6 +145,7 @@ seguridad y la capa de proyección.
 | 2026-12 | 5.4 Equipo | Agente de la placa con interbloqueos propios probado contra mosquitto; firmware ESP32 escrito y declarado sin probar; 300 tests |
 | 2026-12 | 6.1 Diseño | Bloques al azar, unidad experimental frente a submuestra y diferencia detectable con la t no central; 311 tests |
 | 2026-12 | Revisión de 5.2-5.4 | La parada llega al agente real, latido, reconexión, perro guardián por separado y rearme; 321 tests |
+| 2026-12 | 7.3 Anuncio de cosecha | Procedimiento de evaluación con reparto por temporada entera: 26 % de error escondido si se reparte mal; sin predictor en la aplicación, por honradez con los datos simulados |
 | 2026-12 | 7.2 Detección de averías | Reconstrucción multivariable con CUSUM calibrado: pilla cuatro averías que el control por sensor no ve, con 0 falsas alarmas al mes medidas; 400 tests |
 | 2026-12 | 7.1 Evaluación de modelos | División temporal con hueco, referencias triviales y ficha con veredicto; primer modelo publicado, peor que la persistencia a 24 h; 383 tests |
 | 2026-12 | 6.3 Cola de trabajos | Cola en PostgreSQL con reclamo atómico y arrendamiento; ejecutor con barrido y optimización; 366 tests |
