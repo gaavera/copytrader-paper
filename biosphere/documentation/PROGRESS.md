@@ -21,7 +21,8 @@ sin construir y así se declara en la propia aplicación.
 | Métodos numéricos (`models/numerics.py`) | Sistemas rígidos, estado estacionario y sensibilidad | `tests/test_numerics.py`: problemas con solución exacta |
 | Modelo de invernadero (`models/greenhouse.py`) | 9 estados: aire, vapor, CO2, sustrato, agua, sales, pH, biomasa y depósito | `tests/test_models.py`: cierre de balances, convergencia, signos de respuesta |
 | Invernadero virtual (`simulation/plant.py`) | Instrumentos con ruido, deriva y averías programables | Usado por el motor y por los tests de extremo a extremo |
-| Gemelo digital (`simulation/twin.py`) | Escenarios A/B a 24 h, 7 y 30 días con agua, energía, crecimiento, estrés y coste | `tests/test_api.py`: dos escenarios completos, rechazo de horizontes no admitidos |
+| Descriptor de gemelo (`models/twin.py`) | Sistema, sensores, actuadores y constantes en YAML, validados contra el sistema real | `tests/test_twin.py`: dos sistemas, errores de unidad y de recorrido |
+| Escenarios del invernadero (`simulation/scenarios.py`) | Escenarios A/B a 24 h, 7 y 30 días con agua, energía, crecimiento, estrés y coste | `tests/test_api.py`: dos escenarios completos, rechazo de horizontes no admitidos |
 | Control (`automation/`) | PI con antisaturación, histéresis, reglas por lazo, consignas por cultivo | `tests/test_automation.py`: 31 casos, incluido uno que exige **una sola conmutación** en 40 pasos alrededor del límite |
 | Seguridad (`automation/safety.py`) | Interbloqueos, tiempos mínimos, topes por viento, depósito y dosis | Un test por interbloqueo; todo actuador queda siempre decidido |
 | Calidad de dato (`iot/quality.py`) | Rango, salto físicamente imposible y valor congelado | Tests con averías inyectadas |
@@ -30,7 +31,7 @@ sin construir y así se declara en la propia aplicación.
 | Interfaz (`frontend/`) | Diez secciones conectadas a la API real | Verificada a mano con capturas en escritorio, tableta y móvil |
 | Infraestructura | `docker compose up` con db, migraciones, api, motor y web | Probado de extremo a extremo |
 
-**Cifras actuales:** 212 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
+**Cifras actuales:** 231 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
 diseño con balances cerrados a error de redondeo.
 
 ## 2. Qué parece existir pero no es lo que aparenta
@@ -71,7 +72,7 @@ estorben, no errores.
 | 1. Arquitectura e infraestructura | **Completa** |
 | 2. Motor científico y matemático | **Parcial**: integrador genérico, balances y transferencia de calor y masa del invernadero hechos; cinética y transferencia de oxígeno y métodos numéricos hechos; falta el paquete de experimentos |
 | 3. Simulación de sistemas biológicos | **Completa**: invernadero, biorreactor, hidráulica, aguas e instrumentos virtuales |
-| 4. Gemelo digital universal | **Parcial**: gemelo del invernadero hecho; no es universal todavía |
+| 4. Gemelo digital universal | **Parcial**: descriptor declarativo (4.1) con biorreactor y aguas; escenarios del invernadero aparte; falta asimilación |
 | 5. Bioinstrumentación y hardware | Pendiente, bloqueado a propósito |
 | 6. Laboratorio experimental | Pendiente |
 | 7. IA y aprendizaje automático | Pendiente; hoy solo hay reglas declaradas como tales |
@@ -86,14 +87,10 @@ estorben, no errores.
 
 ## 5. Siguiente tarea concreta
 
-**Fase 4 — Gemelo universal.** Con cuatro sistemas sobre el mismo motor y una capa de instrumentos
-que separa lo medido de lo verdadero, toca la pieza que los une: una descripción declarativa del
-sistema (qué estados, qué sensores, qué actuadores) y asimilación de datos, es decir, corregir el
-estado simulado con lecturas reales en lugar de dejarlo correr a ciegas.
-
-Primera subfase propuesta: **4.1, descriptor declarativo de un gemelo** (sistema + instrumentos +
-procedencia de cada señal), antes de cualquier filtro. Sin ese descriptor, la asimilación se
-escribiría a medida para el invernadero y habría que repetirla para cada sistema.
+**Subfase 4.2 — Asimilación de datos.** Filtro de Kalman de conjunto sobre el descriptor de la 4.1:
+corregir el estado simulado con las lecturas, con su incertidumbre, sin escribir código específico
+para cada sistema. Criterio de salida: con un gemelo desviado a propósito (parámetro distinto del
+real), el estado asimilado se acerca al verdadero más que el simulado a ciegas, y se mide cuánto.
 
 ## 6. Registro de avance
 
@@ -109,3 +106,4 @@ escribiría a medida para el invernadero y habría que repetirla para cada siste
 | 2026-12 | 3.3 hidráulica | Depósitos, bombas, válvulas, tuberías y punto de trabajo; laminar verificado contra Hagen-Poiseuille; 173 tests |
 | 2026-12 | 3.4 aguas | Fangos activos con nitrificación y edad del fango; balances de DQO y nitrógeno cerrados; 188 tests |
 | 2026-12 | 3.5 instrumentos | Sensores con ruido, deriva, retardo, resolución, saturación y avería; actuadores con banda muerta y límite de velocidad; **fase 3 cerrada**; 212 tests |
+| 2026-12 | 4.1 descriptor | Gemelo declarativo con driver, sensores y actuadores validados; dos sistemas sobre el mismo código; paso del biorreactor corregido; 231 tests |

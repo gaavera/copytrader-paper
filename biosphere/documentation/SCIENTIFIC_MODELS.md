@@ -193,7 +193,9 @@ Un reactor, tres modos: discontinuo ($F_{in}=F_{out}=0$), semicontinuo ($F_{in}>
 | Producto | Igual a $\alpha\Delta X+\beta\int X\,dt$ |
 | Oxígeno | Sin células se queda en saturación; con transferencia pobre, $S^*$ sube muy por encima de la teoría |
 
-**Dos detalles que corrigen errores fáciles de cometer.** El mantenimiento se multiplica por la saturación de Monod: sin eso, el balance seguiría consumiendo sustrato inexistente y $S$ se volvería negativo. Y el paso máximo de integración depende del $k_La$ ($2/k_La$), porque la constante de tiempo del oxígeno es $1/k_La$: **cuanto mejor aireado está el reactor, más corto debe ser el paso**.
+**Dos detalles que corrigen errores fáciles de cometer.** El mantenimiento se multiplica por la saturación de Monod: sin eso, el balance seguiría consumiendo sustrato inexistente y $S$ se volvería negativo. Y el paso máximo de integración depende del $k_La$, porque la constante de tiempo del oxígeno es $1/k_La$: **cuanto mejor aireado está el reactor, más corto debe ser el paso**.
+
+**Estable no es exacto.** El límite se fijó primero en $2/k_La$, que es donde RK4 deja de ser estable. A $k_La$ = 180 h⁻¹ ese paso daba 12,7 mg/L de oxígeno disuelto, por encima de la saturación física, en lugar de los 0,31 reales; con $k_La$ = 20 h⁻¹ daba oxígeno **negativo**. Ahora el límite es $0{,}25/k_La$ y, además, `step` comprueba el dominio del estado y **falla** en vez de devolver un número imposible. La lección general: un método estable puede devolver cualquier disparate con buena cara, y el único modo de detectarlo es comprobar la física del resultado.
 
 Para fermentaciones largas se usa el integrador de paso variable, no RK4 fijo: el sistema es rígido. Un test comprueba que ambos coinciden.
 
@@ -256,3 +258,19 @@ El orden importa: el retardo se aplica a la magnitud física, antes de añadir e
 Los actuadores llevan recorrido, banda muerta, límite de velocidad y respuesta de primer orden; `command` registra la orden y `advance` mueve la posición, separación que impide el salto instantáneo que un modelo ingenuo permite. Con límite y constante de tiempo a la vez manda el más lento de los dos.
 
 **Toda lectura sale con `Provenance.SIMULATED`**, y el tipo lo impone: construir una con otra procedencia lanza un error. El hardware real de la fase 5 producirá `MEASURED`. Es la garantía estructural de que una simulación no puede pasar por una medición.
+
+## 16. Descriptor de gemelo
+
+En [`twin.py`](../models/biosphere/models/twin.py). No añade física: añade **la correspondencia entre un sistema y una instalación concreta**, que es lo que falta para poder comparar simulación y realidad.
+
+Tres piezas:
+
+1. **`SystemDriver`**: lo que un sistema debe ofrecer para ser un gemelo — avanzar en segundos con unas entradas, exponer observables y declarar sus entradas manipulables. Lo implementan el biorreactor y la depuradora; el resto del programa no los distingue.
+2. **`TwinSpec`**: la instalación, en un YAML. Qué sensor mide qué observable, con qué defectos y a qué ritmo; qué actuador mueve qué entrada y con qué recorrido.
+3. **`Twin`**: la ejecución, con el estado verdadero separado de las lecturas.
+
+**Observable no es estado.** El biorreactor guarda gramos de biomasa y el sensor mide g/L: la conversión la hace el sistema, que es el único que sabe hacerla. El descriptor no convierte unidades a escondidas; si no coinciden, falla al cargar.
+
+Lo que el descriptor rechaza antes de simular nada: un sensor que mide algo que el sistema no expone, unidades distintas, un actuador que saldría del recorrido físico de su entrada, dos actuadores sobre la misma entrada, una entrada declarada a la vez constante y accionada, un gemelo sin sensores y un descriptor aplicado al sistema equivocado. Cada error dice qué observables o entradas sí existen.
+
+**Lo que todavía no hace:** corregir el estado simulado con las lecturas. Eso es la asimilación de datos (subfase 4.2) y es justo lo que este descriptor permite escribir una sola vez en lugar de una por sistema.

@@ -60,7 +60,7 @@ from biosphere.database.schema import (
 )
 from biosphere.models.greenhouse import MODEL_VERSION, State
 from biosphere.models.psychrometrics import vapour_pressure_deficit
-from biosphere.simulation.twin import Result, Scenario, Tariffs, run_scenario
+from biosphere.simulation.scenarios import Result, Scenario, Tariffs, run_scenario
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field

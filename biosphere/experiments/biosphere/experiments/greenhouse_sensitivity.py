@@ -15,7 +15,7 @@ from biosphere.core.crops import CropProfile
 from biosphere.experiments.sweep import Sweep, save
 from biosphere.models.greenhouse import MODEL_VERSION
 from biosphere.models.numerics import sensitivity
-from biosphere.simulation.twin import Scenario, Tariffs, run_scenario
+from biosphere.simulation.scenarios import Scenario, Tariffs, run_scenario
 from yaml import safe_load
 
 ROOT = Path(__file__).resolve().parents[3]

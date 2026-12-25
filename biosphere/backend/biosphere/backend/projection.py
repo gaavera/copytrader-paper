@@ -18,7 +18,7 @@ from biosphere.models.greenhouse import (
     Structure,
     step,
 )
-from biosphere.simulation.twin import Accumulator, AutomaticPolicy, Tariffs, Totals
+from biosphere.simulation.scenarios import Accumulator, AutomaticPolicy, Tariffs, Totals
 from biosphere.simulation.weather import SyntheticWeather
 from pydantic import BaseModel
 

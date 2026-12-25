@@ -54,7 +54,7 @@ from biosphere.models.greenhouse import (
 )
 from biosphere.models.risk import advance_fungal_index
 from biosphere.simulation.plant import VirtualGreenhouse, true_values
-from biosphere.simulation.twin import SALT_G_PER_EC_LITRE
+from biosphere.simulation.scenarios import SALT_G_PER_EC_LITRE
 from biosphere.simulation.weather import PROVIDER, SyntheticWeather
 from sqlalchemy import Engine, create_engine, func, insert, select, text, update
 from sqlalchemy.dialects.postgresql import insert as upsert

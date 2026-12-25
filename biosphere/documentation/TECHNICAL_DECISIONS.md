@@ -90,3 +90,24 @@ repositorio. Se resolverá al mover BIOSPHERE a repositorio propio.
 de línea usan SciPy (`numerics`), con control de error y métodos implícitos. **Alternativa
 descartada:** escribir un método implícito propio, trabajo ya resuelto y probado en SciPy. **Coste:**
 dos dependencias más, NumPy y SciPy.
+
+## D-19 · Un gemelo se declara en datos, no en código
+
+Cada sistema podría traer su propio código de «qué sensores tiene». Con cuatro sistemas eso son
+cuatro asimilaciones de datos distintas que mantener. El descriptor (`models/twin.py`) separa lo que
+es físico y vive en código —cómo avanza el sistema, qué magnitudes expone— de lo que es de la
+instalación y vive en un YAML: qué sensores hay, con qué ruido y a qué ritmo.
+
+El precio es que cada sistema debe implementar un `SystemDriver`. Es poco: el biorreactor son
+cuarenta líneas que ya existían repartidas. A cambio, la asimilación de la 4.2 se escribe una vez.
+
+## D-20 · El paso fijo comprueba la física; el paso variable es para horizontes largos
+
+Un paso estable no es un paso exacto. El límite del biorreactor estaba en el borde de estabilidad de
+RK4 y devolvía oxígeno por encima de la saturación, o negativo, sin ningún aviso. Dos cambios: el
+límite baja a un cuarto de la constante de tiempo del oxígeno, y `step` comprueba el dominio físico
+del resultado y lanza un error en lugar de devolverlo.
+
+Los *drivers* de los gemelos usan el integrador de paso variable, no RK4 fijo: es más exacto y más
+barato cuando el intervalo pedido es largo. El paso fijo se queda para el motor que avanza al ritmo
+del reloj, donde el intervalo lo marca el reloj y no el método.

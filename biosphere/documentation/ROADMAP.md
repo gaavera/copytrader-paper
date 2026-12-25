@@ -58,6 +58,14 @@ exista, y ficha con limitaciones.
 
 ### Fase 4 — Gemelo digital universal
 
+| Subfase | Contenido | Estado |
+|---|---|---|
+| 4.1 | Descriptor declarativo: driver de sistema, sensores, actuadores y validación | **hecha** |
+| 4.2 | Asimilación de datos: filtro de Kalman de conjunto sobre el descriptor | **siguiente** |
+| 4.3 | Predicción con incertidumbre y comparación real contra simulado por sistema | pendiente |
+| 4.4 | Contrato de pasarela de dispositivo, antes de que exista hardware | pendiente |
+
+
 Generalizar lo que hoy hace el gemelo del invernadero: escenarios, comparación real contra simulado,
 visualización por sistema y predicción con incertidumbre. Incluye la asimilación de datos (filtro de
 Kalman de conjunto), que es lo que de verdad convierte un simulador en un gemelo.

@@ -1,4 +1,4 @@
-"""Gemelo digital: escenarios completos con las mismas ecuaciones, control y supervisor."""
+"""Escenarios del invernadero: simulaciones completas con las mismas ecuaciones, control y supervisor."""
 
 import math
 from collections.abc import Callable

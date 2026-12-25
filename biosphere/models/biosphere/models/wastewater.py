@@ -18,6 +18,7 @@ Estado (todo en kg, por reactor completo): DQO soluble, biomasa heterótrofa, bi
 amonio, nitrato y oxígeno disuelto.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import NamedTuple
 
@@ -26,6 +27,7 @@ from biosphere.models.dynamics import StateSpec, integrate
 from biosphere.models.kinetics import monod, oxygen_saturation, oxygen_transfer, substrate_uptake
 from biosphere.models.numerics import Times, Trajectory, solve
 from biosphere.models.registry import SystemCard, register
+from biosphere.models.twin import InputSpec, ObservableSpec
 
 MODEL_VERSION = "aguas-1.0"
 MAX_STEP_HOURS = 0.02
@@ -256,3 +258,69 @@ SYSTEM = register(
         discipline="Biotecnología ambiental",
     )
 )
+
+
+OBSERVABLES = (
+    ObservableSpec("cod", "kg/m³", "DQO soluble en el reactor"),
+    ObservableSpec("mlss", "kg/m³", "Sólidos en suspensión del licor mezcla (la biomasa total)"),
+    ObservableSpec("ammonium", "kg/m³", "Nitrógeno amoniacal"),
+    ObservableSpec("nitrate", "kg/m³", "Nitrógeno en forma de nitrato"),
+    ObservableSpec("oxygen", "kg/m³", "Oxígeno disuelto"),
+    ObservableSpec("sludge_age", "d", "Edad del fango"),
+)
+INPUTS = (
+    InputSpec("flow", "m³/d", 0.0, 20_000.0, "Caudal de agua a tratar"),
+    InputSpec("cod", "kg/m³", 0.0, 5.0, "DQO del agua de entrada"),
+    InputSpec("ammonium", "kg/m³", 0.0, 0.5, "Nitrógeno amoniacal de entrada"),
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Driver:
+    """La depuradora vista como gemelo.
+
+    El caudal y la carga de entrada son **entradas**, no parámetros: en una planta real varían a lo
+    largo del día y no se eligen. El kLa y la purga pertenecen a la planta, no al agua que llega.
+    """
+
+    biology: Biology = Biology()
+    plant: Plant = Plant()
+    start_sludge: float = 3.0
+
+    @property
+    def card(self) -> SystemCard:
+        return SYSTEM
+
+    @property
+    def observables(self) -> tuple[ObservableSpec, ...]:
+        return OBSERVABLES
+
+    @property
+    def inputs(self) -> tuple[InputSpec, ...]:
+        return INPUTS
+
+    def initial(self) -> tuple[float, ...]:
+        return tuple(initial_state(self.plant, sludge=self.start_sludge))
+
+    def advance(
+        self, state: tuple[float, ...], inputs: Mapping[str, float], dt_seconds: float
+    ) -> tuple[float, ...]:
+        influent = Influent(
+            flow=inputs.get("flow", 0.0),
+            cod=inputs.get("cod", 0.0),
+            ammonium=inputs.get("ammonium", 0.0),
+        )
+        _, x = simulate(State(*state), influent, self.biology, self.plant, (0.0, dt_seconds / 3600))
+        return tuple(x)
+
+    def observe(self, state: tuple[float, ...]) -> Mapping[str, float]:
+        x = State(*state)
+        c = concentrations(x, self.plant)
+        return {
+            "cod": c["cod"],
+            "mlss": c["heterotrophs"] + c["nitrifiers"],
+            "ammonium": c["ammonium"],
+            "nitrate": c["nitrate"],
+            "oxygen": c["oxygen"],
+            "sludge_age": sludge_age(x, self.plant),
+        }

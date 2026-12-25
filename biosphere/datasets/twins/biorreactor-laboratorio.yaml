@@ -1,0 +1,28 @@
+# Gemelo de demostración: fermentador de laboratorio de 10 L con la instrumentación habitual.
+# Los defectos de cada sensor son valores de demostración del orden del catálogo de un fabricante;
+# no proceden de una hoja de datos concreta y hay que sustituirlos por los del equipo real.
+name: Fermentador de laboratorio 10 L
+system: biorreactor
+
+sensors:
+  # El oxígeno disuelto es el único que de verdad se mide en línea, con sonda de Clark.
+  - {id: OD-01, observable: oxygen, unit: mg/L, minimum: 0, maximum: 20, noise: 0.05,
+     drift: 0.08, resolution: 0.01, delay_seconds: 20, period_seconds: 60}
+  # La densidad óptica estima biomasa: lenta, ruidosa y solo válida en su intervalo calibrado.
+  - {id: DO-01, observable: biomass, unit: g/L, minimum: 0, maximum: 30, noise: 0.15,
+     drift: 0.05, resolution: 0.01, delay_seconds: 120, period_seconds: 600,
+     calibrated_range: [0.2, 12.0]}
+  # El sustrato se analiza fuera de línea: una muestra cada dos horas, con dos minutos de retardo.
+  - {id: HPLC-01, observable: substrate, unit: g/L, minimum: 0, maximum: 100, noise: 0.08,
+     resolution: 0.01, delay_seconds: 120, period_seconds: 7200}
+  - {id: LT-01, observable: volume, unit: L, minimum: 0, maximum: 12, noise: 0.02,
+     resolution: 0.05, period_seconds: 60}
+
+actuators:
+  # Bomba peristáltica de alimentación: arranca despacio y no puede saltar de golpe.
+  - {id: P-01, input: feed_rate, unit: L/h, minimum: 0, maximum: 1.0, max_rate: 0.01,
+     dead_band: 0.005, time_constant: 5}
+  - {id: P-02, input: harvest_rate, unit: L/h, minimum: 0, maximum: 1.0, max_rate: 0.01}
+
+constants:
+  feed_substrate: 300  # g/L en el depósito de alimentación

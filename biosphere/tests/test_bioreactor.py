@@ -8,6 +8,8 @@ import numpy as np
 import pytest
 from biosphere.models import registry
 from biosphere.models.bioreactor import (
+    MAX_STEP_HOURS,
+    STEP_FRACTION,
     Inputs,
     Organism,
     State,
@@ -150,16 +152,50 @@ def test_the_step_limit_follows_the_aeration() -> None:
         step(start, Inputs.batch(), ORGANISM, VESSEL, max_step_hours(VESSEL) * 1.1)
 
 
-def test_fixed_and_variable_step_agree() -> None:
-    """Las dos vías de integración deben dar lo mismo: una es el motor, otra el estudio."""
-    start = initial_state(AERATED, volume=5.0, biomass=0.3, substrate=25.0)
-    dt = max_step_hours(AERATED) / 4
-    fixed = start
-    for _ in range(int(6 / dt)):
-        fixed, _ = step(fixed, Inputs.batch(), ORGANISM, AERATED, dt)
-    _, variable = simulate(start, Inputs.batch(), ORGANISM, AERATED, np.linspace(0, 6, 13))
-    assert fixed.biomass == pytest.approx(variable.biomass, rel=1e-5)
-    assert fixed.substrate == pytest.approx(variable.substrate, rel=1e-5)
+def run_fixed(start: State, vessel: Vessel, hours: float) -> State:
+    """Integra con el paso fijo máximo que el reactor admite, como hace un motor de tiempo real."""
+    dt, state, remaining = max_step_hours(vessel), start, hours
+    while remaining > 1e-12:
+        state, _ = step(state, Inputs.batch(), ORGANISM, vessel, min(dt, remaining))
+        remaining -= min(dt, remaining)
+    return state
+
+
+@pytest.mark.parametrize("vessel", [VESSEL, AERATED, Vessel(kla=20.0)])
+def test_fixed_and_variable_step_agree_while_oxygen_lasts(vessel: Vessel) -> None:
+    """Las dos vías de integración coinciden mientras el reactor no se quede sin oxígeno."""
+    start = initial_state(vessel, volume=5.0, biomass=0.3, substrate=25.0)
+    fixed = run_fixed(start, vessel, 2.0)
+    _, variable = simulate(start, Inputs.batch(), ORGANISM, vessel, np.linspace(0, 2, 9))
+    assert fixed.biomass == pytest.approx(variable.biomass, rel=1e-4)
+    assert fixed.substrate == pytest.approx(variable.substrate, rel=1e-4)
+    assert fixed.oxygen == pytest.approx(variable.oxygen, rel=1e-3)
+
+
+def test_a_fixed_step_that_turns_inexact_fails_instead_of_lying() -> None:
+    """Un paso estable puede no ser exacto, y aquí eso sale como un oxígeno negativo.
+
+    Con kLa bajo y el cultivo ya crecido, el consumo supera a la transferencia y la ecuación del
+    oxígeno se vuelve rígida mucho antes de que RK4 se desestabilice. El paso fijo no lo detecta
+    por sí solo: lo detecta la comprobación de dominio.
+    """
+    poor = Vessel(kla=20.0)
+    with pytest.raises(ValueError, match="oxygen"):
+        run_fixed(initial_state(poor, volume=5.0, biomass=0.3, substrate=25.0), poor, 12.0)
+    # El de paso variable sí llega al final, y respeta la física
+    _, end = simulate(
+        initial_state(poor, volume=5.0, biomass=0.3, substrate=25.0),
+        Inputs.batch(),
+        ORGANISM,
+        poor,
+        np.linspace(0, 12, 25),
+    )
+    assert 0 <= end.oxygen / end.volume <= oxygen_saturation(poor.temperature)
+
+
+def test_the_step_limit_is_a_quarter_of_the_oxygen_time_constant() -> None:
+    assert max_step_hours(Vessel(kla=180.0)) == pytest.approx(STEP_FRACTION / 180)
+    assert max_step_hours(Vessel(kla=1.0)) == MAX_STEP_HOURS  # con poca aireación manda el tope general
 
 
 def test_the_system_is_registered_with_its_card() -> None:

@@ -17,11 +17,12 @@ Estado: X biomasa (g), S sustrato (g), P producto (g), O oxígeno disuelto (mg),
 Todas las velocidades, en 1/h.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import NamedTuple, Self
 
 import numpy as np
-from biosphere.models.dynamics import StateSpec, integrate
+from biosphere.models.dynamics import StateSpec, check_domain, integrate
 from biosphere.models.kinetics import (
     andrews,
     cardinal_temperature,
@@ -34,6 +35,7 @@ from biosphere.models.kinetics import (
 )
 from biosphere.models.numerics import Times, Trajectory, solve
 from biosphere.models.registry import SystemCard, register
+from biosphere.models.twin import InputSpec, ObservableSpec
 
 MODEL_VERSION = "biorreactor-1.0"
 #: Tope absoluto del paso (h). El real lo manda el oxígeno: ver `max_step_hours`.
@@ -164,18 +166,47 @@ def _derivatives(x: State, u: Inputs, organism: Organism, vessel: Vessel) -> tup
     ], Fluxes(mu, mu_substrate, uptake, product, respiration, transfer, limited)
 
 
+#: Fracción de la constante de tiempo del oxígeno (1/kLa) que puede durar un paso de RK4.
+#: Con 2,0 el método es *estable* pero no *exacto*: a kLa = 180 1/h daba 12,7 mg/L de oxígeno
+#: disuelto, por encima de la saturación física, en vez de los 0,31 reales. Estable no es correcto.
+STEP_FRACTION = 0.25
+
+
 def max_step_hours(vessel: Vessel) -> float:
     """Paso máximo admisible: el oxígeno responde con constante de tiempo 1/kLa, y manda él.
 
-    Con kLa = 180 1/h esa constante son 20 s y RK4 aguanta unas 2,8 veces; aquí se deja margen. Por
-    eso un reactor bien aireado obliga a pasos más cortos que uno pobre, que es contraintuitivo.
+    Con kLa = 180 1/h esa constante son 20 s, y el paso queda en 5 s. Por eso un reactor bien
+    aireado obliga a pasos más cortos que uno pobre, que es contraintuitivo: lo que manda no es la
+    biología, que va en horas, sino la física del gas, que va en segundos.
+
+    Para fermentaciones largas sale mucho más barato `simulate`, de paso variable; este límite es
+    para el paso fijo, que es el que necesita un gemelo que avanza al ritmo del reloj.
     """
-    return min(MAX_STEP_HOURS, 2.0 / vessel.kla)
+    return min(MAX_STEP_HOURS, STEP_FRACTION / vessel.kla)
+
+
+#: Margen de redondeo del integrador: por debajo, un valor negativo es ruido numérico y se admite.
+DOMAIN_TOLERANCE = 1e-6
 
 
 def step(x: State, u: Inputs, organism: Organism, vessel: Vessel, dt_hours: float) -> tuple[State, Fluxes]:
-    """Un paso de integración con entradas constantes. `dt_hours` en horas, como la cinética."""
-    return integrate(x, lambda y: _derivatives(y, u, organism, vessel), dt_hours, max_step_hours(vessel))
+    """Un paso de integración con entradas constantes. `dt_hours` en horas, como la cinética.
+
+    Comprueba que el resultado sigue siendo físicamente posible. Un paso estable puede ser
+    inexacto, y la forma en que eso se manifiesta aquí es un oxígeno disuelto negativo: con el
+    reactor pidiendo más oxígeno del que entra, el paso fijo se queda corto mucho antes de volverse
+    inestable. Más vale un error que un número imposible con apariencia de resultado.
+    """
+    state, fluxes = integrate(
+        x, lambda y: _derivatives(y, u, organism, vessel), dt_hours, max_step_hours(vessel)
+    )
+    reasons = check_domain(STATES, [v if abs(v) > DOMAIN_TOLERANCE else 0.0 for v in state])
+    if reasons:
+        raise ValueError(
+            f"Paso de {dt_hours * 3600:.3g} s demasiado largo para este reactor: {'; '.join(reasons)}. "
+            "Para horizontes largos, usa simulate(), que adapta el paso."
+        )
+    return state, fluxes
 
 
 def simulate(
@@ -250,3 +281,73 @@ SYSTEM = register(
         discipline="Ingeniería de bioprocesos",
     )
 )
+
+
+OBSERVABLES = (
+    ObservableSpec("biomass", "g/L", "Concentración de biomasa seca"),
+    ObservableSpec("substrate", "g/L", "Sustrato limitante disuelto"),
+    ObservableSpec("product", "g/L", "Producto acumulado"),
+    ObservableSpec("oxygen", "mg/L", "Oxígeno disuelto"),
+    ObservableSpec("volume", "L", "Volumen de cultivo"),
+)
+INPUTS = (
+    InputSpec("feed_rate", "L/h", 0.0, 5.0, "Caudal de alimentación"),
+    InputSpec("feed_substrate", "g/L", 0.0, 600.0, "Sustrato en la alimentación"),
+    InputSpec("harvest_rate", "L/h", 0.0, 5.0, "Caudal de salida"),
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Driver:
+    """El biorreactor visto como gemelo: entradas en caudales, salidas en concentraciones."""
+
+    organism: Organism = Organism()
+    vessel: Vessel = Vessel()
+    start_volume: float = 5.0
+    start_biomass: float = 0.1
+    start_substrate: float = 20.0
+
+    @property
+    def card(self) -> SystemCard:
+        return SYSTEM
+
+    @property
+    def observables(self) -> tuple[ObservableSpec, ...]:
+        return OBSERVABLES
+
+    @property
+    def inputs(self) -> tuple[InputSpec, ...]:
+        return INPUTS
+
+    def initial(self) -> tuple[float, ...]:
+        return tuple(
+            initial_state(
+                self.vessel,
+                volume=self.start_volume,
+                biomass=self.start_biomass,
+                substrate=self.start_substrate,
+            )
+        )
+
+    def advance(
+        self, state: tuple[float, ...], inputs: Mapping[str, float], dt_seconds: float
+    ) -> tuple[float, ...]:
+        """Integra el intervalo con paso variable: el oxígeno es rígido y el paso fijo sale caro."""
+        u = Inputs(
+            feed_rate=inputs.get("feed_rate", 0.0),
+            feed_substrate=inputs.get("feed_substrate", 0.0),
+            harvest_rate=inputs.get("harvest_rate", 0.0),
+        )
+        _, x = simulate(State(*state), u, self.organism, self.vessel, (0.0, dt_seconds / 3600))
+        return tuple(x)
+
+    def observe(self, state: tuple[float, ...]) -> Mapping[str, float]:
+        x = State(*state)
+        biomass, substrate, product, oxygen = concentrations(x)
+        return {
+            "biomass": biomass,
+            "substrate": substrate,
+            "product": product,
+            "oxygen": oxygen,
+            "volume": x.volume,
+        }
