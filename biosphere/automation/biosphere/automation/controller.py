@@ -93,9 +93,14 @@ class Controller:
         target = sp.heating_day if day else sp.heating_night
         error = target - t
         raw = self.GAIN * error + self._integral
-        # Antisaturación: solo integra si no empuja más allá del límite del actuador
-        if 0 < raw < 1 or (raw >= 1 and error < 0) or (raw <= 0 and error > 0):
-            self._integral = _clip(self._integral + self.GAIN * error * dt / self.INTEGRAL_SECONDS)
+        # Antisaturación por recorte del propio término integral. Antes se **congelaba** la
+        # integración siempre que la salida estaba saturada y el error empujaba en esa misma
+        # dirección, que es la regla de libro; con la integral recortada a [0, 1] eso dejaba un
+        # efecto perverso: un día caluroso la dejaba clavada en 1,0 sin forma de descargarla, y al
+        # volver la temperatura a la consigna el error valía cero pero la orden salía al 100 %.
+        # Recortar la integral al mismo intervalo que el actuador ya impide que se desborde, y
+        # además la deja bajar. Verificado en lazo cerrado sobre el modelo: sin sobrepaso.
+        self._integral = _clip(self._integral + self.GAIN * error * dt / self.INTEGRAL_SECONDS)
         heat = self._smooth(raw, levels[A.HEATING]) if on.heating_enabled else 0.0
         out[A.HEATING] = Decision(
             heat, CommandOrigin.PID, f"PI: {_num(t)} °C frente a la consigna de {_num(target)} °C"

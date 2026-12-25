@@ -264,3 +264,26 @@ def test_missing_readings_are_reported(tomato: CropProfile, setpoints: Setpoints
 
 def test_comfortable_greenhouse_needs_no_action(tomato: CropProfile, setpoints: Setpoints) -> None:
     assert _recommend(tomato, setpoints, _values(EC=3.0, PH=6.0)) == []
+
+
+def test_la_integral_del_pi_se_descarga(setpoints: Setpoints) -> None:
+    """Un PI no puede dejar error estacionario, y la regla de libro aquí lo dejaba.
+
+    Congelar la integración siempre que la salida está saturada y el error empuja en esa misma
+    dirección deja la integral clavada en 1,0 después de un día caluroso: con la integral recortada
+    a [0, 1] no hay forma de descargarla. Con el invernadero justo en la consigna el error vale
+    cero pero la orden sale al 100 %, y el invernadero se estabiliza un grado por encima.
+    """
+    controller = Controller(setpoints, ControlSettings())
+    controller._integral = 1.0
+    outside = Outside(temperature=5.0, humidity=80.0, radiation=0.0, wind=1.0)
+    levels = dict.fromkeys(A, 0.0)
+    warm = {v: None for v in V} | {V.AIR_TEMPERATURE: setpoints.heating_night + 6, V.PAR: 0.0}
+    for _ in range(30):
+        controller.decide(datetime(2026, 1, 10, 3, tzinfo=UTC), warm, outside, levels, 60.0)
+    assert controller._integral < 0.1  # media hora de sobra para descargarla
+
+    # Y en la consigna, con la integral ya descargada, no se pide calor a tope
+    at_target = {v: None for v in V} | {V.AIR_TEMPERATURE: setpoints.heating_night, V.PAR: 0.0}
+    decision = controller.decide(datetime(2026, 1, 10, 3, tzinfo=UTC), at_target, outside, levels, 60.0)
+    assert decision[A.HEATING].level < 0.2

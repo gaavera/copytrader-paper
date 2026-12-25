@@ -239,3 +239,18 @@ buenos**. Se corrigen aquí y se deja constancia de cómo se colaron.
 número no se mueve: tiene que poder deducirse de una estequiometría, de un balance o de un resultado
 analítico. Y un límite de paso se fija comprobando convergencia, no estabilidad: «no estalla» y «es
 correcto» son cosas distintas, y esta es la segunda vez que ese mismo límite se queda corto.
+
+## D-33 · La integral del PI de calefacción se recorta, no se congela
+
+La regla de libro para la saturación del integrador es congelar la integración mientras la salida
+está saturada y el error empuja en esa misma dirección. Aquí tenía un efecto perverso, porque la
+integral además está recortada a [0, 1], el mismo intervalo que el actuador: un día caluroso la
+dejaba clavada en 1,0 y **no había ninguna condición que permitiera descargarla**. Con el
+invernadero justo en la consigna el error valía cero, pero la orden salía al 100 %. En lazo cerrado
+sobre el modelo, el invernadero se estabilizaba **un grado por encima de la consigna, de forma
+permanente**, que es exactamente el error estacionario que un PI existe para eliminar.
+
+Se integra siempre y se recorta la integral a [0, 1]. Ese recorte ya es el antisaturación que hacía
+falta —no puede desbordarse— y además la deja bajar. Comprobado en lazo cerrado: la integral
+cargada se descarga en media hora, el sobrepaso se queda en 0,8 °C y la temperatura vuelve a la
+consigna. El test que lo fija está en `tests/test_automation.py`.

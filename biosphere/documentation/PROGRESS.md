@@ -38,7 +38,7 @@ sin construir y así se declara en la propia aplicación.
 | Interfaz (`frontend/`) | Diez secciones conectadas a la API real | Verificada a mano con capturas en escritorio, tableta y móvil |
 | Infraestructura | `docker compose up` con db, migraciones, api, motor y web | Probado de extremo a extremo |
 
-**Cifras actuales:** 340 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
+**Cifras actuales:** 341 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
 diseño con balances cerrados a error de redondeo.
 
 ## 2. Qué parece existir pero no es lo que aparenta
@@ -104,8 +104,9 @@ compilar ni probar en una placa, y el modo `hardware` sigue bloqueado a propósi
 elige pasarela ni manda latido: usa siempre la simulada. El frontend todavía no muestra el estado de
 calibración ni permite registrar una.
 
-**Revisión científica pendiente.** La de D-32 cubrió los cuatro modelos de proceso. Quedan por
-revisar con el mismo criterio el controlador, el supervisor de seguridad y la capa de proyección.
+**Revisión científica pendiente.** D-32 cubrió los cuatro modelos de proceso y D-33 el lazo de
+calefacción. Quedan por revisar con el mismo criterio los demás lazos de control, el supervisor de
+seguridad y la capa de proyección.
 
 ## 6. Registro de avance
 
@@ -131,4 +132,5 @@ revisar con el mismo criterio el controlador, el supervisor de seguridad y la ca
 | 2026-12 | 5.4 Equipo | Agente de la placa con interbloqueos propios probado contra mosquitto; firmware ESP32 escrito y declarado sin probar; 300 tests |
 | 2026-12 | 6.1 Diseño | Bloques al azar, unidad experimental frente a submuestra y diferencia detectable con la t no central; 311 tests |
 | 2026-12 | Revisión de 5.2-5.4 | La parada llega al agente real, latido, reconexión, perro guardián por separado y rearme; 321 tests |
+| 2026-12 | Revisión del control | Integral del PI que no se descargaba: un grado de error estacionario permanente; 341 tests |
 | 2026-12 | Revisión científica | Cinco errores de física corregidos (oxígeno de la depuradora un 39 % alto, condensación de 86 W/m² ausente, oxígeno de mantenimiento, paso fijo inexacto, rebose del depósito); 340 tests |
