@@ -51,6 +51,13 @@ uv run mypy core models simulation iot automation database backend
 uv run python documentation/validacion/comprobacion_diseno.py
 ```
 
+Los tests del enlace MQTT levantan un intermediario de verdad en un puerto libre. Sin él se saltan,
+y lo dicen:
+
+```bash
+sudo apt install mosquitto      # o el paquete equivalente de tu sistema
+```
+
 Para trabajar sin Docker hacen falta dos procesos, además de la base de datos:
 
 ```bash

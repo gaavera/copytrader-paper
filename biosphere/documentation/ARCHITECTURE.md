@@ -256,3 +256,34 @@ El orden importa: **primero el equipo, después el registro**. Si la pasarela re
 usuario, en la base de datos queda como rechazada, con el motivo entre sus notas, y el motivo
 aparece en la actividad de la aplicación. Al revés se anotaría como aplicada una orden que nunca
 llegó a mover nada, que es exactamente la clase de mentira que este proyecto no admite.
+
+### Enlace MQTT
+
+En [`iot/mqtt.py`](../iot/biosphere/iot/mqtt.py). No es un camino nuevo: es otra implementación del
+mismo contrato, así que el guardián comprueba lo mismo que antes. Tres temas por instalación y
+ninguno más:
+
+```
+biosphere/<instalación>/actuador/<id>/orden     el programa manda aquí
+biosphere/<instalación>/actuador/<id>/estado    el equipo dice qué ha hecho (retenido)
+biosphere/<instalación>/estado                  el equipo dice si está vivo (retenido, con testamento)
+```
+
+| Decisión | Por qué |
+|---|---|
+| Las órdenes van con QoS 1 y **sin retener** | Una orden retenida se reentregaría al reconectar el equipo, que ejecutaría una orden vieja creyéndola nueva: así es como un riego se dispara a las tres de la mañana |
+| El estado **sí** se retiene | Un programa que arranca necesita saber en qué posición está cada equipo antes de tocar nada |
+| QoS 1, no 0 | Con 0 la orden «llega si llega». A cambio, una orden puede llegar dos veces: por eso lleva identificador y el equipo debe ser idempotente |
+| El equipo deja testamento (*last will*) | La muerte del enlace la anuncia el intermediario, no la adivina el programa por el silencio |
+| Por omisión, modo `hardware` | Una pasarela de red no puede saber qué hay al otro lado, así que supone que hay equipo real. Declarar `simulated` es un acto consciente de quien monta un banco de pruebas |
+
+Lo que llega del equipo no se cree sin mirar: un mensaje que no es JSON, sin la clave esperada o con
+un nivel imposible se **cuenta** en `discarded` y se descarta, y el último estado bueno sigue siendo
+el bueno. Un contador que sube es un equipo que falla.
+
+**Lo que esta pasarela no puede hacer.** `halt` publica la posición segura, pero con el enlace caído
+el mensaje no llega: lo declara con un error en lugar de dar la parada por hecha. Una parada de
+emergencia de verdad es un cable, no un mensaje, y por eso el modo hardware exige una parada física.
+
+**Todavía no se usa en la aplicación:** el motor crea una pasarela simulada. Elegir la pasarela por
+configuración, con su autorización, es la subfase 5.4.

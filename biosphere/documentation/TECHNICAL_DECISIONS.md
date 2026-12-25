@@ -123,3 +123,24 @@ El filtro de conjunto usa el modelo como caja negra: lo único que pide es poder
 exactamente lo que ya promete `SystemDriver`, así que el mismo filtro vale para cualquier sistema
 presente o futuro. El precio es el coste (una integración por miembro y paso) y que la covarianza
 estimada con pocos miembros se queda corta, lo que se compensa con inflación declarada.
+
+## D-22 · Las órdenes no se retienen; el estado sí
+
+MQTT permite marcar un mensaje como retenido: el intermediario se lo entrega a quien se suscriba
+después. Aplicado a una orden, eso significa que un equipo que se reconecta recibe la última orden
+que se dio, sin fecha y sin contexto, y la ejecuta. Es el camino más corto a que un riego se dispare
+solo de madrugada. Las órdenes van sin retener y con QoS 1.
+
+El estado es justo lo contrario: un programa que arranca necesita saber en qué posición está cada
+equipo **antes** de mandar nada, y preguntarlo supondría un protocolo de interrogación que el
+retenido ya resuelve. Por eso el estado se retiene y las órdenes no.
+
+Consecuencia aceptada: con QoS 1 una orden puede entregarse dos veces. Lleva identificador para que
+el equipo pueda distinguir una repetición de una orden nueva.
+
+## D-23 · Los tests de MQTT usan un intermediario de verdad
+
+Se podría simular el intermediario y probar la pasarela contra un doble. No se hace: el valor de
+estos tests está justo en lo que un doble no reproduce (qué sobrevive a una reconexión, qué pasa
+cuando un cliente muere sin despedirse, cómo se comporta el retenido entre pruebas). Los tests
+levantan mosquitto en un puerto libre; si no está instalado, se saltan y lo dicen.

@@ -21,6 +21,7 @@ sin construir y así se declara en la propia aplicación.
 | Métodos numéricos (`models/numerics.py`) | Sistemas rígidos, estado estacionario y sensibilidad | `tests/test_numerics.py`: problemas con solución exacta |
 | Modelo de invernadero (`models/greenhouse.py`) | 9 estados: aire, vapor, CO2, sustrato, agua, sales, pH, biomasa y depósito | `tests/test_models.py`: cierre de balances, convergencia, signos de respuesta |
 | Invernadero virtual (`simulation/plant.py`) | Instrumentos con ruido, deriva y averías programables | Usado por el motor y por los tests de extremo a extremo |
+| Enlace MQTT (`iot/mqtt.py`) | Temas, QoS, retenido y testamento sobre el mismo contrato | `tests/test_mqtt.py`: nueve reglas contra un mosquitto real |
 | Pasarela de dispositivo (`iot/gateway.py`) | Contrato y guardián: caducidad, enlace, confirmación, parada, modo hardware bloqueado | `tests/test_gateway.py`: diez reglas, con pasarela simulada |
 | Predicción (`models/forecast.py`) | Bandas del conjunto con comprobación de cobertura y CRPS | `tests/test_forecast.py`: banda honesta y detección de la que no lo es |
 | Asimilación (`models/assimilation.py`) | Filtro de conjunto independiente del sistema, con rechazo de lecturas inservibles | `tests/test_assimilation.py`: mejora medida frente a simular a ciegas |
@@ -34,7 +35,7 @@ sin construir y así se declara en la propia aplicación.
 | Interfaz (`frontend/`) | Diez secciones conectadas a la API real | Verificada a mano con capturas en escritorio, tableta y móvil |
 | Infraestructura | `docker compose up` con db, migraciones, api, motor y web | Probado de extremo a extremo |
 
-**Cifras actuales:** 263 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
+**Cifras actuales:** 272 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
 diseño con balances cerrados a error de redondeo.
 
 ## 2. Qué parece existir pero no es lo que aparenta
@@ -76,7 +77,7 @@ estorben, no errores.
 | 2. Motor científico y matemático | **Parcial**: integrador genérico, balances y transferencia de calor y masa del invernadero hechos; cinética y transferencia de oxígeno y métodos numéricos hechos; falta el paquete de experimentos |
 | 3. Simulación de sistemas biológicos | **Completa**: invernadero, biorreactor, hidráulica, aguas e instrumentos virtuales |
 | 4. Gemelo digital universal | **Completa**: descriptor, asimilación, predicción y contrato de pasarela |
-| 5. Bioinstrumentación y hardware | **En curso**: contrato de pasarela (4.4) y motor encaminado por ella (5.1). El modo hardware sigue bloqueado a propósito |
+| 5. Bioinstrumentación y hardware | **En curso**: contrato (4.4), motor encaminado (5.1) y enlace MQTT (5.2). El modo hardware sigue bloqueado a propósito |
 | 6. Laboratorio experimental | Pendiente |
 | 7. IA y aprendizaje automático | Pendiente; hoy solo hay reglas declaradas como tales |
 | 8. Constructor visual | Pendiente |
@@ -90,10 +91,11 @@ estorben, no errores.
 
 ## 5. Siguiente tarea concreta
 
-**Subfase 5.2 — Adaptador MQTT y cadena de señal.** La pasarela física habla por MQTT: temas,
-formato de mensaje, calidad de servicio, reconexión y confirmación de estado. Se implementa contra
-un intermediario local, no contra uno inventado, y el modo `hardware` sigue bloqueado: lo que se
-añade es una pasarela más que cumple el mismo contrato, no un camino nuevo.
+**Subfase 5.3 — Calibración y mantenimiento de instrumentos.** Un sensor real se calibra, se ensucia
+y se sustituye, y de eso tiene que quedar constancia: patrón usado, desviación encontrada, quién y
+cuándo. Es lo que permite decir después si un dato de hace tres meses era bueno. Criterio de salida:
+un histórico de calibraciones por sensor, la deriva estimada a partir de ellas, y un aviso cuando un
+instrumento lleva demasiado tiempo sin calibrar.
 
 ## 6. Registro de avance
 
@@ -114,3 +116,4 @@ añade es una pasarela más que cumple el mismo contrato, no un camino nuevo.
 | 2026-12 | 4.3 predicción | Bandas del conjunto, cobertura y CRPS; medido que un sesgo no se arregla ensanchando la banda; 252 tests |
 | 2026-12 | 4.4 pasarela | Contrato de dispositivo con autorización por tipo, confirmación y parada de emergencia; modo hardware bloqueado por construcción; **fase 4 cerrada**; 262 tests |
 | 2026-12 | 5.1 motor por la pasarela | Toda la actuación pasa por el guardián; una orden rechazada no se anota como aplicada; 263 tests |
+| 2026-12 | 5.2 MQTT | Pasarela MQTT con temas declarados, órdenes sin retener, estado retenido y testamento; probada contra mosquitto real; 272 tests |

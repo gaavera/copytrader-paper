@@ -15,6 +15,9 @@ son propiedades que deben cumplirse por física, por matemáticas o por segurida
 | Integración con base de datos | Esquema, migraciones, siembra, restricciones | `tests/test_database.py` |
 | Extremo a extremo del motor | Histórico, reanudación con hueco, órdenes, modos | `tests/test_engine.py` |
 | API | Permisos por rol, separación medida/predicción, códigos de error | `tests/test_api.py` |
+| Pasarela de dispositivo | Caducidad, enlace, confirmación, tiempo mínimo, parada, modo hardware bloqueado | `tests/test_gateway.py` |
+| Enlace MQTT real | Órdenes sin retener, estado retenido, testamento del equipo, basura descartada | `tests/test_mqtt.py` |
+| Gemelo y asimilación | Descriptor validado, mejora medida frente a simular a ciegas, bandas calibradas | `tests/test_twin.py`, `tests/test_assimilation.py`, `tests/test_forecast.py` |
 | Arquitectura | Reglas de importación entre módulos y citas existentes en la bibliografía | `tests/test_architecture.py` |
 | Diseño numérico | Balances y órdenes de magnitud en 30 días simulados | `documentation/validacion/comprobacion_diseno.py` |
 
@@ -33,6 +36,10 @@ cd frontend && npx tsc --noEmit && npx eslint . && npx next build
 
 Los tests de base de datos **borran** el esquema de la base indicada, que debe terminar en `_test`.
 Sin la variable, se omiten en lugar de fallar.
+
+Los tests de MQTT levantan un **mosquitto de verdad** en un puerto libre (`sudo apt install mosquitto`)
+y hablan por la red local con un equipo de mentira. No hay intermediario simulado: si mosquitto no
+está instalado, los tests se saltan y lo dicen, en lugar de fingir una conexión que no existe.
 
 ## 3. Criterios de aceptación por tipo de módulo
 

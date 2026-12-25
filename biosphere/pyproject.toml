@@ -16,6 +16,7 @@ dependencies = [
     "sqlalchemy>=2.1",
     "tzdata",
     "uvicorn>=0.30",
+    "paho-mqtt>=2.2.0",
 ]
 
 [dependency-groups]
@@ -36,7 +37,10 @@ sources = ["core", "models", "experiments", "automation", "iot", "simulation", "
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["db: necesita PostgreSQL (BIOSPHERE_TEST_DATABASE_URL)"]
+markers = [
+    "db: necesita PostgreSQL (BIOSPHERE_TEST_DATABASE_URL)",
+    "mqtt: necesita un intermediario MQTT local (mosquitto en el PATH)",
+]
 
 [tool.ruff]
 line-length = 110
