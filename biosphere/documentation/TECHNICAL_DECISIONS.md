@@ -111,3 +111,15 @@ del resultado y lanza un error en lugar de devolverlo.
 Los *drivers* de los gemelos usan el integrador de paso variable, no RK4 fijo: es más exacto y más
 barato cuando el intervalo pedido es largo. El paso fijo se queda para el motor que avanza al ritmo
 del reloj, donde el intervalo lo marca el reloj y no el método.
+
+## D-21 · Filtro de conjunto, no filtro extendido
+
+El filtro de Kalman extendido necesita la derivada del modelo respecto al estado. Hay un jacobiano
+numérico en `numerics.py`, así que sería posible, pero habría que calcularlo en cada paso para cada
+sistema y la no linealidad de los modelos biológicos lo haría poco fiable justo donde importa (cerca
+de las saturaciones, que es donde el cultivo pasa de crecer a no crecer).
+
+El filtro de conjunto usa el modelo como caja negra: lo único que pide es poder avanzarlo. Eso es
+exactamente lo que ya promete `SystemDriver`, así que el mismo filtro vale para cualquier sistema
+presente o futuro. El precio es el coste (una integración por miembro y paso) y que la covarianza
+estimada con pocos miembros se queda corta, lo que se compensa con inflación declarada.

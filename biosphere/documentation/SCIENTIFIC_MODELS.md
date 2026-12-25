@@ -274,3 +274,32 @@ Tres piezas:
 Lo que el descriptor rechaza antes de simular nada: un sensor que mide algo que el sistema no expone, unidades distintas, un actuador que saldría del recorrido físico de su entrada, dos actuadores sobre la misma entrada, una entrada declarada a la vez constante y accionada, un gemelo sin sensores y un descriptor aplicado al sistema equivocado. Cada error dice qué observables o entradas sí existen.
 
 **Lo que todavía no hace:** corregir el estado simulado con las lecturas. Eso es la asimilación de datos (subfase 4.2) y es justo lo que este descriptor permite escribir una sola vez en lugar de una por sistema.
+
+## 17. Asimilación de datos
+
+En [`assimilation.py`](../models/biosphere/models/assimilation.py). Es lo que separa un simulador de un gemelo: **corregir el estado con lo que dicen los sensores** en lugar de dejarlo correr a ciegas.
+
+Se usa un **filtro de Kalman de conjunto** (EnKF). En vez de propagar una matriz de covarianza, se propagan muchas copias del estado y se mide cómo se dispersan:
+
+$$x_i^a = x_i^f + K\,(y + \varepsilon_i - H(x_i^f)),\qquad K = P^{fh}\,(P^{hh} + R)^{-1}$$
+
+donde $P^{fh}$ y $P^{hh}$ se estiman del propio conjunto. Conviene aquí por tres razones: no hay que derivar nada (el modelo se usa como caja negra, así que sirve para los cuatro sistemas), aguanta la no linealidad, y el coste es una integración por miembro.
+
+**Resultado medido.** Gemelo del fermentador con un organismo más rápido que el del modelo ($\mu_{max}$ = 0,52 frente a 0,40 h⁻¹), doce horas, sensores con su ruido y sus periodos reales:
+
+| | Error cuadrático medio en biomasa |
+|---|---|
+| Simulación a ciegas | 1,41 g/L |
+| Con asimilación | 0,58 g/L |
+
+Un 59 % menos de error, **y el filtro sigue yendo por detrás de la verdad**: eso es lo que hay que entender. El filtro no corrige el parámetro equivocado, solo tira del estado hacia las medidas cada vez que llega una. En cuanto se dejara de medir, el error volvería. Estimar parámetros es otro problema (fase 7).
+
+**Tres reglas que el código impone:**
+
+1. **Una lectura inservible no se asimila nunca.** Un sensor saturado o averiado arrastraría el estado hacia un valor inventado y el filtro le daría apariencia de mejora. Se descarta y se dice por qué.
+2. **Una medida sin incertidumbre declarada tampoco.** Tendría peso infinito y anularía el modelo.
+3. **El conjunto no sale del dominio físico.** Ni el ruido de proceso ni la corrección pueden dejar una concentración negativa.
+
+El estado analizado es una **estimación** (`Provenance.ESTIMATED`), no una medida, y así sale marcado.
+
+**Limitaciones declaradas:** con pocos miembros la covarianza se subestima y el filtro acaba ignorando las medidas, por eso la inflación es un parámetro explícito y se comprueba la dispersión; no hay localización, que haría falta con muchos más estados; y el ruido de proceso se declara, no se deduce: declararlo mal es la causa habitual de que un filtro no funcione.

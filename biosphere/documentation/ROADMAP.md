@@ -61,8 +61,8 @@ exista, y ficha con limitaciones.
 | Subfase | Contenido | Estado |
 |---|---|---|
 | 4.1 | Descriptor declarativo: driver de sistema, sensores, actuadores y validación | **hecha** |
-| 4.2 | Asimilación de datos: filtro de Kalman de conjunto sobre el descriptor | **siguiente** |
-| 4.3 | Predicción con incertidumbre y comparación real contra simulado por sistema | pendiente |
+| 4.2 | Asimilación de datos: filtro de Kalman de conjunto sobre el descriptor | **hecha** |
+| 4.3 | Predicción con incertidumbre y comparación real contra simulado por sistema | **siguiente** |
 | 4.4 | Contrato de pasarela de dispositivo, antes de que exista hardware | pendiente |
 
 
