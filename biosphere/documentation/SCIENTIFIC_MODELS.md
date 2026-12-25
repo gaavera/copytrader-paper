@@ -172,3 +172,27 @@ En [`numerics.py`](../models/biosphere/models/numerics.py), sobre SciPy. Todos d
 - **Trayectorias (LSODA).** Un sistema es *rígido* cuando mezcla procesos muy rápidos y muy lentos: un método explícito debe dar pasos al ritmo del rápido aunque solo interese el lento. LSODA pasa a un método implícito cuando lo detecta.
 - **Estado estacionario.** El punto en el que todas las derivadas valen cero. Es *estable* si los autovalores de la matriz jacobiana tienen parte real negativa: cualquier empujón pequeño se amortigua. Puede haber varios y solo se encuentra el cercano al punto de partida.
 - **Sensibilidad local.** Cuánto cambia el resultado, en %, por cada 1 % que cambia un parámetro. Dice qué parámetro merece medirse bien. No ve interacciones.
+
+## 12. Biorreactor
+
+Segundo sistema del motor, en [`bioreactor.py`](../models/biosphere/models/bioreactor.py). Estado por **cantidad total** (g, mg, L) y no por concentración, para que el cambio de volumen no obligue a añadir a mano el término de dilución.
+
+$$\frac{dX}{dt}=\mu X-F_{out}\frac{X}{V},\quad \frac{dS}{dt}=F_{in}S_{in}-q_SX-F_{out}\frac{S}{V},\quad \frac{dP}{dt}=q_PX-F_{out}\frac{P}{V}$$
+
+$$\frac{dO}{dt}=k_La(O^*-O)V-\frac{\mu X}{Y_{xo}}-F_{out}\frac{O}{V},\qquad \frac{dV}{dt}=F_{in}-F_{out}$$
+
+Un reactor, tres modos: discontinuo ($F_{in}=F_{out}=0$), semicontinuo ($F_{in}>0$, $F_{out}=0$) y continuo ($F_{in}=F_{out}$, con $D=F/V$).
+
+**Los frenos se multiplican** (sustrato, temperatura, producto y oxígeno): manda el más restrictivo, que es la versión continua de la ley del mínimo.
+
+| Propiedad comprobada | Resultado |
+|---|---|
+| Estado estacionario del quimiostato | $\mu=D$ y $S^*=\frac{K_sD}{\mu_{max}-D}$, reproducido con error menor del 0,1 % **sin** inhibición por producto ni limitación por oxígeno |
+| Lavado | Por encima de $D_{crit}=\mu_{max}\frac{S_{in}}{K_s+S_{in}}$ la biomasa desaparece y queda medio fresco |
+| Balance de sustrato | Lo consumido = biomasa/$Y_{xs}$ + mantenimiento integrado |
+| Producto | Igual a $\alpha\Delta X+\beta\int X\,dt$ |
+| Oxígeno | Sin células se queda en saturación; con transferencia pobre, $S^*$ sube muy por encima de la teoría |
+
+**Dos detalles que corrigen errores fáciles de cometer.** El mantenimiento se multiplica por la saturación de Monod: sin eso, el balance seguiría consumiendo sustrato inexistente y $S$ se volvería negativo. Y el paso máximo de integración depende del $k_La$ ($2/k_La$), porque la constante de tiempo del oxígeno es $1/k_La$: **cuanto mejor aireado está el reactor, más corto debe ser el paso**.
+
+Para fermentaciones largas se usa el integrador de paso variable, no RK4 fijo: el sistema es rígido. Un test comprueba que ambos coinciden.

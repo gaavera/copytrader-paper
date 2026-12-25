@@ -20,6 +20,8 @@ MAX_EVALUATIONS = 200_000
 type Array = NDArray[np.float64]
 #: d(estado)/dt a partir del tiempo y del estado.
 type Field = Callable[[float, Array], Sequence[float]]
+#: Instantes pedidos: lista, tupla o array de NumPy.
+type Times = Sequence[float] | Array
 
 
 class NumericalError(RuntimeError):
@@ -33,7 +35,7 @@ class Trajectory:
 
 
 def solve(
-    field: Field, initial: Sequence[float], times: Sequence[float], *, rtol: float = 1e-8, atol: float = 1e-10
+    field: Field, initial: Sequence[float] | Array, times: Times, *, rtol: float = 1e-8, atol: float = 1e-10
 ) -> Trajectory:
     """Integra con control de error y devuelve el estado en `times`.
 

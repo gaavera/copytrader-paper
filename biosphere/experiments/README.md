@@ -35,3 +35,13 @@ ventilar no basta para bajar de la temperatura exterior.
 
 Es coherente, pero **no es una recomendación**: el experimento optimiza crecimiento ignorando lo
 que cuesta la calefacción. Ese compromiso lo decide la búsqueda de consignas, que sí pondera coste.
+
+## Biorreactor: ¿qué dilución conviene?
+
+```bash
+uv run python -m biosphere.experiments.bioreactor_modes
+```
+
+Veinticuatro quimiostatos hasta el estacionario. Con alimentación de 20 g/L, la dilución crítica
+teórica es 0,381 1/h y la mayor productividad de producto, 2,69 g/L·h con D = 0,141 1/h y un 87 % de
+conversión. Operar más rápido lava el cultivo; más despacio desaprovecha el reactor.

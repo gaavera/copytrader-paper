@@ -29,12 +29,12 @@ curso.
 | Hidráulica | Riego, drenaje, depósito | Pérdidas de carga, bombas |
 | Sistemas y componentes energéticos | Consumos de calefacción, lámparas y ventilación | Rendimiento de equipos, bomba de calor |
 | Transferencia de calor | Pérdidas por cubierta, calor latente y sensible | Camisas de reactor, intercambiadores |
-| Transferencia de materia | Vapor de agua y CO₂ entre aire y cultivo | kLa y transferencia de oxígeno en biorreactor |
+| Transferencia de materia | Vapor de agua y CO₂ entre aire y cultivo; kLa y oxígeno en el biorreactor | Correlaciones de escalado |
 | Circuitos y sistemas electrónicos | Catálogo de sensores con rango, ruido y deriva | Acondicionamiento de señal, ADC, muestreo |
 | Bioinstrumentación y control | Controlador PI, histéresis, interbloqueos, supervisor | Calibración, control avanzado, MPC |
-| Microbiología y metabolismo microbiano | — | Cinética de Monod, crecimiento, rendimientos |
+| Microbiología y metabolismo microbiano | Monod, Andrews, temperaturas cardinales, rendimientos y mantenimiento | Varias poblaciones, muerte celular |
 | Bioquímica | — | Cinética enzimática, Michaelis-Menten |
-| Bioreactores | — | Módulo A: discontinuo, semicontinuo y continuo |
+| Bioreactores | **Módulo A construido**: discontinuo, semicontinuo y continuo con oxígeno | Niveles 3 y 4: inhibiciones, lote alimentado optimizado, escalado |
 | Bioremediación ambiental | — | Módulo C: eliminación de contaminantes |
 | Tratamiento biológico de residuos | — | Módulo C: digestión anaerobia, fangos activos |
 | Ecología | Índice de riesgo fúngico (muy simplificado) | Dinámica de poblaciones |
