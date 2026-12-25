@@ -36,8 +36,8 @@ Docker, tests y documentación. Detalle histórico al final de este documento.
 | Subfase | Contenido | Estado |
 |---|---|---|
 | 2.1 | Integrador genérico con paso acotado, dominio de estados con unidades, registro de sistemas | **Hecha**: `models/dynamics.py` y `models/registry.py`, con regresión cifra a cifra del invernadero |
-| 2.2 | Cinética: Monod, Michaelis-Menten, inhibición, Arrhenius, temperaturas cardinales, rendimientos, kLa | **Siguiente** |
-| 2.3 | Métodos numéricos: sistemas rígidos, búsqueda de estado estacionario, análisis de sensibilidad local | Pendiente |
+| 2.2 | Cinética: Monod, Michaelis-Menten, inhibición, Arrhenius, temperaturas cardinales, rendimientos, kLa | **Hecha**: `models/kinetics.py` |
+| 2.3 | Métodos numéricos: sistemas rígidos, búsqueda de estado estacionario, análisis de sensibilidad local | **Siguiente** |
 | 2.4 | Paquete `experiments/` para barridos y análisis sin pasar por la interfaz | Pendiente |
 
 Criterio de salida: cada función con su explicación física, su rango de validez y un test de

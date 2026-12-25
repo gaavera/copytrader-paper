@@ -7,7 +7,7 @@ son propiedades que deben cumplirse por física, por matemáticas o por segurida
 
 | Nivel | Qué comprueba | Dónde |
 |---|---|---|
-| Propiedades matemáticas | Cierre de balances, estados estacionarios analíticos, orden de convergencia, estabilidad | `tests/test_models.py`, `tests/test_dynamics.py` |
+| Propiedades matemáticas | Cierre de balances, estados estacionarios analíticos, orden de convergencia, estabilidad | `tests/test_models.py`, `tests/test_dynamics.py`, `tests/test_kinetics.py` |
 | Comportamiento físico | Calentar sube la temperatura; ventilar no enfría si fuera hace más calor; sustrato seco reduce transpiración | `tests/test_models.py` |
 | Seguridad | Un test por interbloqueo; todo actuador queda siempre decidido; equipo deshabilitado nunca recibe orden | `tests/test_automation.py` |
 | Control | Histéresis sin oscilación, lazo sin lectura válida no decide, iluminación que respeta la integral diaria | `tests/test_automation.py` |
@@ -18,7 +18,7 @@ son propiedades que deben cumplirse por física, por matemáticas o por segurida
 | Arquitectura | Reglas de importación entre módulos y citas existentes en la bibliografía | `tests/test_architecture.py` |
 | Diseño numérico | Balances y órdenes de magnitud en 30 días simulados | `documentation/validacion/comprobacion_diseno.py` |
 
-Estado actual: **109 tests** en verde, más la comprobación numérica.
+El número de tests vigente está en [PROGRESS.md](PROGRESS.md).
 
 ## 2. Cómo se ejecuta
 

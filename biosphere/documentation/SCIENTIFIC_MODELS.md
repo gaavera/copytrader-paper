@@ -144,3 +144,23 @@ que el límite de estabilidad en lugar de devolver un número sin sentido. La co
 Reducir el paso de 60 a 7,5 s cambia la temperatura final menos de 10⁻⁷ °C.
 
 **Qué demuestra y qué no.** Demuestra coherencia interna y órdenes de magnitud razonables. No es una validación experimental: eso exige comparar con mediciones reales (Fase 5).
+
+## 10. Cinética biológica y oxígeno
+
+Funciones puras en [`kinetics.py`](../models/biosphere/models/kinetics.py), comunes a cualquier sistema. Concentraciones en g/L.
+
+| Relación | Ecuación | Qué significa | Límite |
+|---|---|---|---|
+| Monod [MONOD-1949] **[E]** | $\mu=\mu_{max}\frac{S}{K_s+S}$ | Con poco sustrato manda encontrarlo; con mucho, la maquinaria celular está saturada | Empírica y para un solo sustrato limitante. $K_s$ y $\mu_{max}$ publicados son muy dispersos [KOVAROVA-1998] |
+| Michaelis-Menten **[E]** | $v=\frac{V_{max}S}{K_m(1+I/K_i)+S}$ | Misma forma, pero deducida del complejo enzima-sustrato. El inhibidor compite por el sitio activo: sube la $K_m$ aparente, no baja $V_{max}$ | Enzima muy inferior al sustrato |
+| Exceso de sustrato [ANDREWS-1968] **[E]** | $\mu=\mu_{max}\frac{S}{K_s+S+S^2/K_i}$ | Demasiado sustrato también frena; máximo en $S=\sqrt{K_sK_i}$ | En continuo puede dar dos estados estacionarios |
+| Producto **[A]** | $(1-P/P_{max})^n$ | El producto acumulado frena hasta detener el crecimiento | $n$ se ajusta con datos |
+| Arrhenius **[E]** | $e^{\frac{E_a}{R}\left(\frac{1}{T_{ref}}-\frac{1}{T}\right)}$ | Más temperatura, más moléculas superan la barrera de energía | Solo crece: no vale por encima del óptimo |
+| Temperaturas cardinales [ROSSO-1993] **[E]** | Ver código | Curva asimétrica: sube despacio desde $T_{min}$ y cae rápido entre $T_{opt}$ y $T_{max}$ | Exige $T_{opt}>(T_{min}+T_{max})/2$ |
+| Consumo **[E]** | $q_S=\mu/Y_{xs}+m$ | Sustrato para construir biomasa más el gasto de seguir viva | Rendimiento constante |
+| Producto [LUEDEKING-1959] **[E]** | $q_P=\alpha\mu+\beta$ | Una parte se forma al crecer, otra solo por haber células | |
+| Oxígeno | $OTR=k_La\,(O^*-O)$ | El oxígeno entra en proporción a lo que falta para saturar | Líquido bien mezclado |
+| Saturación [APHA-OXIGENO] **[E]** | Benson y Krause | A 25 °C solo caben 8,26 mg/L: por eso suele limitar el cultivo | Agua dulce, 1 atm, 0 a 40 °C. Con sales y azúcar cabe menos |
+| $k_La$ [VANTRIET-1979] **[A]** | $0{,}026\,(P/V)^{0{,}4}\,v_s^{0{,}5}$ | Agitar y airear crean superficie de contacto | Agua sin electrolitos, 500 a 10 000 W/m³, error de un 40 % |
+
+Fuera de su intervalo, la saturación y el $k_La$ devuelven error en vez de extrapolar.
