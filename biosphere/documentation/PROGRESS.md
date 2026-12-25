@@ -21,6 +21,7 @@ sin construir y así se declara en la propia aplicación.
 | Métodos numéricos (`models/numerics.py`) | Sistemas rígidos, estado estacionario y sensibilidad | `tests/test_numerics.py`: problemas con solución exacta |
 | Modelo de invernadero (`models/greenhouse.py`) | 9 estados: aire, vapor, CO2, sustrato, agua, sales, pH, biomasa y depósito | `tests/test_models.py`: cierre de balances, convergencia, signos de respuesta |
 | Invernadero virtual (`simulation/plant.py`) | Instrumentos con ruido, deriva y averías programables | Usado por el motor y por los tests de extremo a extremo |
+| Agente del equipo (`iot/device.py`) | Lo que corre en la placa: límites propios, caducidad y perro guardián | `tests/test_device.py`: siete reglas, cadena entera contra mosquitto |
 | Calibración (`iot/calibration.py`) | Corrección, deriva y vencimiento a partir del historial de patrones | `tests/test_calibration.py`: quince reglas, con un punto no se afirma ganancia |
 | Enlace MQTT (`iot/mqtt.py`) | Temas, QoS, retenido y testamento sobre el mismo contrato | `tests/test_mqtt.py`: nueve reglas contra un mosquitto real |
 | Pasarela de dispositivo (`iot/gateway.py`) | Contrato y guardián: caducidad, enlace, confirmación, parada, modo hardware bloqueado | `tests/test_gateway.py`: diez reglas, con pasarela simulada |
@@ -36,7 +37,7 @@ sin construir y así se declara en la propia aplicación.
 | Interfaz (`frontend/`) | Diez secciones conectadas a la API real | Verificada a mano con capturas en escritorio, tableta y móvil |
 | Infraestructura | `docker compose up` con db, migraciones, api, motor y web | Probado de extremo a extremo |
 
-**Cifras actuales:** 293 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
+**Cifras actuales:** 300 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
 diseño con balances cerrados a error de redondeo.
 
 ## 2. Qué parece existir pero no es lo que aparenta
@@ -78,7 +79,7 @@ estorben, no errores.
 | 2. Motor científico y matemático | **Parcial**: integrador genérico, balances y transferencia de calor y masa del invernadero hechos; cinética y transferencia de oxígeno y métodos numéricos hechos; falta el paquete de experimentos |
 | 3. Simulación de sistemas biológicos | **Completa**: invernadero, biorreactor, hidráulica, aguas e instrumentos virtuales |
 | 4. Gemelo digital universal | **Completa**: descriptor, asimilación, predicción y contrato de pasarela |
-| 5. Bioinstrumentación y hardware | **En curso**: contrato (4.4), motor encaminado (5.1), enlace MQTT (5.2) y calibración (5.3). El modo hardware sigue bloqueado a propósito |
+| 5. Bioinstrumentación y hardware | **Construida salvo el hardware**: contrato (4.4), motor encaminado (5.1), MQTT (5.2), calibración (5.3) y agente del equipo (5.4). El modo hardware sigue bloqueado a propósito |
 | 6. Laboratorio experimental | Pendiente |
 | 7. IA y aprendizaje automático | Pendiente; hoy solo hay reglas declaradas como tales |
 | 8. Constructor visual | Pendiente |
@@ -92,11 +93,15 @@ estorben, no errores.
 
 ## 5. Siguiente tarea concreta
 
-**Subfase 5.4 — Paso a modo hardware.** Firmware mínimo para ESP32 o Raspberry Pi que hable los temas
-ya definidos, y el camino para activar el modo `hardware`: confirmación de estado, parada de
-emergencia física y autorización de un administrador, que hoy el guardián exige pero la aplicación no
-ofrece. Criterio de salida: un equipo real moviendo un actuador real, o, si no hay equipo, el
-firmware escrito y declarado como **no probado contra hardware**, sin fingir lo contrario.
+**Fase 6 — Analítica y bioinformática del cultivo.** Con el gemelo, la asimilación y la cadena hasta
+el equipo ya construidos, toca la capa que explica lo que pasa: series alineadas, correlaciones con
+sentido físico, detección de cambios de régimen y comparación entre ciclos. El criterio de salida es
+el de siempre: cada cifra publicada tiene que poder defenderse, y lo que sea una estimación se marca
+como estimación.
+
+**Lo que queda pendiente y declarado** de la fase 5: el firmware de ESP32 está escrito pero sin
+compilar ni probar en una placa, y el modo `hardware` sigue bloqueado a propósito. El frontend
+todavía no muestra el estado de calibración ni permite registrar una.
 
 ## 6. Registro de avance
 
@@ -119,3 +124,4 @@ firmware escrito y declarado como **no probado contra hardware**, sin fingir lo 
 | 2026-12 | 5.1 motor por la pasarela | Toda la actuación pasa por el guardián; una orden rechazada no se anota como aplicada; 263 tests |
 | 2026-12 | 5.2 MQTT | Pasarela MQTT con temas declarados, órdenes sin retener, estado retenido y testamento; probada contra mosquitto real; 272 tests |
 | 2026-12 | 5.3 Calibración | Historial de calibraciones por sensor, deriva y error esperado, avisos solo con equipo real; 293 tests |
+| 2026-12 | 5.4 Equipo | Agente de la placa con interbloqueos propios probado contra mosquitto; firmware ESP32 escrito y declarado sin probar; 300 tests |

@@ -307,3 +307,37 @@ cuando el invernadero está en modo simulado.
 
 **Todavía no se usa en el frontend:** la pantalla de dispositivos no muestra el estado de calibración
 ni permite registrar una. Queda declarado como pendiente.
+
+### El lado del equipo, y el camino al modo hardware
+
+En [`iot/device.py`](../iot/biosphere/iot/device.py) está el programa que corre en la placa: escucha
+órdenes, mueve el equipo y publica lo que ha hecho. Está en Python para poder probarlo contra un
+intermediario real; [`firmware/`](../firmware/) tiene el mismo programa en C++ para ESP32, **sin
+compilar y sin probar**, y así lo declara su README.
+
+Los interbloqueos del equipo no son los del servidor, y existen porque son los únicos que siguen
+funcionando cuando el servidor ya no está:
+
+| Interbloqueo local | Qué evita |
+|---|---|
+| Nivel recortado al máximo declarado del equipo | Que una orden de 1,0 queme una bomba que solo admite 0,6 |
+| Orden caducada rechazada | Que una orden atascada en la red llegue media hora tarde y se ejecute |
+| Tiempo máximo de marcha continua | Que un fallo del supervisor deje una válvula abierta indefinidamente |
+| Perro guardián del enlace | Que el equipo siga como estaba cuando ya no hay nadie al otro lado |
+
+**El modo hardware sigue bloqueado, y no hay botón para activarlo.** El guardián exige tres cosas
+para dejarse construir en ese modo, y la aplicación no las ofrece a propósito: un interruptor en la
+interfaz aparentaría una capacidad que todavía no existe. Para activarlo cuando haya equipo:
+
+1. Parada de emergencia **física**, en serie con la alimentación de los equipos, probada
+   desconectándolos de verdad. Es un cable; ningún mensaje la sustituye.
+2. Firmware compilado y cargado, con los tres interbloqueos comprobados sobre un LED antes de tocar
+   un relé (el procedimiento está en [`firmware/README.md`](../firmware/README.md)).
+3. Confirmación de estado funcionando: el equipo publica lo que hace y el supervisor solo da por
+   aplicado lo que el equipo confirma.
+4. Calibración de cada instrumento registrada, porque en modo hardware un sensor sin calibrar genera
+   aviso y sus datos no son defendibles.
+5. Activación explícita de un administrador, registrada, con el invernadero en modo manual y una
+   persona delante.
+
+Hasta que los cinco puntos existan, `DeviceMode.SIMULATED` es el único modo que el programa admite.

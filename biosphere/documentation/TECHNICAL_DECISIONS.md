@@ -165,3 +165,20 @@ Un sensor simulado no deriva ni se ensucia. Avisar de que «nunca se ha calibrad
 inventado sobre un instrumento que no existe, y el panel se llenaría de advertencias falsas el primer
 día. El aviso solo existe en modo `hardware`; el estado de calibración sí se publica siempre, con
 `applies: false`, para que se vea la diferencia en vez de ocultarla.
+
+## D-27 · El agente del equipo se escribe dos veces, en Python y en C++
+
+Un ESP32 no ejecuta Python, así que el firmware tiene que ser C++. Pero un firmware de C++ sin placa
+no se puede probar, y escribir solo eso habría dejado el protocolo sin verificar hasta que llegara el
+hardware. El agente de Python habla exactamente el mismo protocolo y se prueba contra un intermediario
+real: de ahí salen comprobadas las reglas que importan (orden caducada, máximo de la placa, marcha
+continua, perro guardián). La duplicación es deliberada y el coste está acotado, porque son unas
+doscientas líneas que cambian poco. Lo que no se hace es dar el C++ por bueno: está declarado sin
+compilar y sin probar.
+
+## D-28 · No hay botón para activar el modo hardware
+
+Sería fácil añadir un interruptor en la interfaz. No se añade: aparentaría una capacidad que todavía
+no existe, que es justo lo que el proyecto prohíbe. El camino está escrito en ARCHITECTURE.md y pasa
+por una parada de emergencia física instalada y probada; mientras no exista, `SIMULATED` es el único
+modo que el programa admite.
