@@ -2,6 +2,7 @@
 
 import math
 
+import numpy as np
 import pytest
 from biosphere.experiments.design import Assignment, Design, DesignError, analyse
 
@@ -39,13 +40,15 @@ def test_the_n_that_counts_is_the_number_of_compartments() -> None:
 
 
 def test_subsamples_do_not_inflate_the_evidence() -> None:
-    """La misma diferencia con más plantas medidas no se vuelve más significativa por sí sola."""
-    plan = design(blocks=("a", "b", "c"), seed=3).allocate()
-    effect = {"control": 0.0, "riego-alto": 1.0}
-    noise = {"a": -0.4, "b": 0.1, "c": 0.3}
-    few = {a.unit: [effect[a.treatment] + noise[a.block]] for a in plan}
-    many = {a.unit: [effect[a.treatment] + noise[a.block] + 0.001 * i for i in range(40)] for a in plan}
-    assert analyse(many, plan).p_value == pytest.approx(analyse(few, plan).p_value, rel=0.05)
+    """Medir cuarenta plantas donde había una no convierte tres compartimentos en más."""
+    plan = design(seed=3).allocate()
+    rng = np.random.default_rng(0)
+    value = {a.unit: (a.treatment == "riego-alto") + rng.normal(0, 0.5) for a in plan}
+    few = analyse({unit: [v] for unit, v in value.items()}, plan)
+    many = analyse({unit: [v] * 40 for unit, v in value.items()}, plan)
+    assert few.defined and 0 < few.p_value < 1
+    assert many.p_value == pytest.approx(few.p_value)
+    assert many.degrees_of_freedom == few.degrees_of_freedom == 2
 
 
 def test_the_design_refuses_what_cannot_be_analysed() -> None:
@@ -68,8 +71,40 @@ def test_blocks_take_the_zone_effect_out_of_the_comparison() -> None:
     result = analyse(measurements, plan)
     assert result.difference("riego-alto", "control") == pytest.approx(0.8)
     assert result.residual_variance == pytest.approx(0, abs=1e-18)
-    assert math.isinf(result.f_statistic)  # sin dispersión residual el contraste no está definido
-    assert result.p_value == 0.0
+    assert not result.defined and not result.significant  # sin dispersión no hay contraste
+    with pytest.raises(DesignError, match="no hay intervalo"):
+        result.interval("riego-alto", "control")
+
+
+def test_identical_data_never_prove_an_effect() -> None:
+    plan = design(seed=1).allocate()
+    result = analyse({a.unit: [7.3] for a in plan}, plan)
+    assert not result.defined and not result.significant
+
+
+def test_an_unbalanced_plan_is_refused() -> None:
+    plan = [Assignment("1", "a", "x"), Assignment("2", "a", "x"), Assignment("3", "b", "y")]
+    with pytest.raises(DesignError, match="equilibrado"):
+        analyse({a.unit: [1.0] for a in plan}, plan)
+
+
+@pytest.mark.parametrize(("effect", "expected"), [(0.0, 0.05), (1.0, 0.80)])
+def test_error_rates_are_the_promised_ones(effect: float, expected: float) -> None:
+    """Comprobación por simulación: sin efecto falla un 5 %; con el efecto detectable acierta un 80 %."""
+    trial = Design("x", ("a", "b"), tuple(f"b{i}" for i in range(6)), seed=1)
+    plan = trial.allocate()
+    size = effect * trial.minimum_difference(1.0)
+    rng = np.random.default_rng(42)
+    runs, hits, covered = 1500, 0, 0
+    for _ in range(runs):
+        zones = {block: rng.normal(0, 3) for block in trial.blocks}
+        data = {a.unit: [zones[a.block] + size * (a.treatment == "b") + rng.normal()] for a in plan}
+        result = analyse(data, plan)
+        hits += result.significant
+        low, high = result.interval("b", "a")
+        covered += low <= size <= high
+    assert hits / runs == pytest.approx(expected, abs=0.035)
+    assert covered / runs == pytest.approx(0.95, abs=0.02)
 
 
 def test_the_minimum_detectable_difference_matches_the_textbook() -> None:

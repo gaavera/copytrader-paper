@@ -20,6 +20,7 @@ variabilidad entre zonas sale de la comparación en vez de ensuciarla.
 
 import math
 import statistics
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from random import Random
@@ -164,12 +165,31 @@ class Analysis:
     p_value: float
 
     @property
+    def defined(self) -> bool:
+        """Si había dispersión con la que comparar. Sin ella no hay contraste, ni a favor ni en contra."""
+        return not math.isnan(self.p_value)
+
+    @property
     def significant(self) -> bool:
-        """Al 5 %. Un p por debajo no dice que el efecto sea grande, solo que no es ruido."""
-        return self.p_value < 0.05
+        """Al 5 %. Un p por debajo no dice que el efecto sea grande, solo que el ruido lo explica mal."""
+        return self.p_value < 0.05  # con NaN es falso, que es lo que debe ser
 
     def difference(self, first: str, second: str) -> float:
         return self.treatment_means[first] - self.treatment_means[second]
+
+    def interval(self, first: str, second: str, *, level: float = 0.95) -> tuple[float, float]:
+        """Intervalo de confianza de la diferencia, corregido por todas las parejas posibles.
+
+        Con más de dos tratamientos se hacen varias comparaciones, y sin corregir (Bonferroni) alguna
+        saldría «significativa» por azar con mucha más frecuencia de la que promete el nivel.
+        """
+        if not self.defined:
+            raise DesignError("Sin dispersión residual no hay intervalo que dar")
+        pairs = math.comb(len(self.treatment_means), 2)
+        critical = float(t.ppf(1 - (1 - level) / (2 * pairs), self.degrees_of_freedom))
+        error = math.sqrt(self.residual_variance * (1 / self.replicates[first] + 1 / self.replicates[second]))
+        centre = self.difference(first, second)
+        return centre - critical * error, centre + critical * error
 
 
 def analyse(measurements: Mapping[str, Sequence[float]], plan: Sequence[Assignment]) -> Analysis:
@@ -186,6 +206,11 @@ def analyse(measurements: Mapping[str, Sequence[float]], plan: Sequence[Assignme
     missing = set(by_unit) - set(measurements)
     if missing:
         raise DesignError(f"Faltan medidas de unidades del diseño: {sorted(missing)}")
+
+    cells = Counter((a.block, a.treatment) for a in plan)
+    expected = len({a.block for a in plan}) * len({a.treatment for a in plan})
+    if len(cells) != expected or len(set(cells.values())) != 1:
+        raise DesignError("El reparto no está equilibrado: este análisis solo vale para bloques completos")
 
     means: dict[str, float] = {}
     subsamples: dict[str, int] = {}
@@ -218,13 +243,13 @@ def analyse(measurements: Mapping[str, Sequence[float]], plan: Sequence[Assignme
     if df_error < 1:
         raise DesignError("El diseño no deja grados de libertad para el error")
 
-    # El redondeo puede dejar un residuo negativo minúsculo cuando el ajuste es perfecto.
-    ss_error = max(ss_error, 0.0)
+    # Lo que queda por debajo del redondeo no es dispersión: es aritmética de coma flotante.
+    scale = max(ss_total, len(means) * grand**2)
+    if ss_error <= 1e-12 * scale:
+        # Sin dispersión residual el contraste no está definido. Un p de cero se leería como certeza
+        # absoluta, y saldría igual con dos tratamientos idénticos.
+        return Analysis(treatment_means, counts, subsamples, 0.0, df_error, math.nan, math.nan)
     mean_square_error = ss_error / df_error
-    if mean_square_error == 0:
-        # Sin dispersión residual el contraste no está definido: decirlo es más honrado que publicar
-        # un p de cero, que se leería como certeza absoluta.
-        return Analysis(treatment_means, counts, subsamples, 0.0, df_error, math.inf, 0.0)
     f_statistic = (ss_treatment / df_treatment) / mean_square_error
     p_value = float(f_distribution.sf(f_statistic, df_treatment, df_error))
     return Analysis(

@@ -395,5 +395,10 @@ la variabilidad entre zonas sale de la comparación en vez de ensuciarla. Grados
 error: $(t-1)(b-1)$, más los que añaden las unidades repetidas dentro de cada bloque.
 
 El análisis es un ANOVA con bloques sobre las medias por unidad. Cuando no queda dispersión residual
-—habitual con un modelo determinista— se devuelve $F$ infinito y se dice, en lugar de publicar un
-$p = 0$ que se leería como certeza.
+—habitual con un modelo determinista— el contraste **no está definido**: $F$ y $p$ se devuelven sin valor, en
+lugar de un $p = 0$ que se leería como certeza y que saldría igual con dos tratamientos idénticos.
+
+**Tasas de error comprobadas por simulación** (1 500 experimentos por caso, 6 bloques): sin efecto se
+declara significativo cerca del 5 %, y con el efecto que `minimum_difference` promete detectar, cerca
+del 80 %. Los intervalos cubren la diferencia verdadera cerca del 95 %. Con más de dos tratamientos se
+corrigen por Bonferroni.

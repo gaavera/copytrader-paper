@@ -15,6 +15,7 @@ parámetros: un resultado que no se puede repetir no es un resultado.
 """
 
 from biosphere.experiments.design import Analysis, Assignment, Design, DesignError, analyse
+from biosphere.experiments.report import Protocol, Report, run
 from biosphere.experiments.sweep import Point, Sweep, SweepResult, save
 
 __all__ = [
@@ -23,8 +24,11 @@ __all__ = [
     "Design",
     "DesignError",
     "Point",
+    "Protocol",
+    "Report",
     "Sweep",
     "SweepResult",
     "analyse",
+    "run",
     "save",
 ]
