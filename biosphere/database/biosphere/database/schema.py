@@ -34,6 +34,15 @@ class CommandStatus(StrEnum):
     EXPIRED = "expired"
 
 
+class JobStatus(StrEnum):
+    """Estados de un trabajo de la cola. Un trabajo solo avanza: nunca vuelve de `done`."""
+
+    PENDING = "pending"  # en cola, a la espera de que un ejecutor lo reclame
+    RUNNING = "running"  # reclamado, con arrendamiento vivo
+    DONE = "done"
+    FAILED = "failed"  # agotó sus intentos o falló sin posibilidad de repetirlo
+
+
 def _one_of(column: str, values: type[StrEnum] | frozenset[Provenance]) -> str:
     return f"{column} IN ({', '.join(sorted(f"'{v.value}'" for v in values))})"
 
@@ -308,6 +317,60 @@ class ResourceUsage(Base):
     fertiliser_g: Mapped[float]
     #: kWh eléctricos por tipo de actuador.
     electricity_kwh: Mapped[dict[str, Any]]
+
+
+class Job(Base):
+    """Trabajo en cola: un cálculo largo que no cabe en el tiempo de una petición web.
+
+    La cola vive en la propia base de datos, sin servicio aparte, y se apoya en dos mecanismos de
+    PostgreSQL. El reclamo usa `FOR UPDATE SKIP LOCKED`, de modo que dos ejecutores nunca toman el
+    mismo trabajo. El **arrendamiento** (`lease_until`) resuelve lo contrario: si el proceso que lo
+    estaba ejecutando se cae, nadie marca el trabajo como terminado y el arrendamiento vence, así
+    que otro puede recogerlo. Un ejecutor vivo lo renueva mientras trabaja.
+
+    `attempts` cuenta los reclamos, no los fallos: un proceso que muere sin decir nada consume un
+    intento igual que una excepción. Sin eso, un trabajo que tumba al ejecutor lo tumbaría para
+    siempre, uno tras otro.
+    """
+
+    __tablename__ = "job"
+    __table_args__ = (
+        CheckConstraint(_one_of("status", JobStatus), name="status"),
+        CheckConstraint("attempts >= 0", name="attempts"),
+        CheckConstraint("max_attempts > 0", name="max_attempts"),
+        CheckConstraint("(status = 'running') = (worker IS NOT NULL)", name="running_has_worker"),
+        CheckConstraint("(status = 'running') = (lease_until IS NOT NULL)", name="running_has_lease"),
+        CheckConstraint(
+            "(status IN ('done', 'failed')) = (finished_at IS NOT NULL)", name="finished_has_time"
+        ),
+        CheckConstraint("(status = 'failed') = (error IS NOT NULL)", name="failed_has_error"),
+        CheckConstraint("(status = 'done') = (result IS NOT NULL)", name="done_has_result"),
+        CheckConstraint("progress BETWEEN 0 AND 1", name="progress"),
+        #: La consulta del reclamo: los pendientes más antiguos primero.
+        Index("ix_job_queue", "created_at", postgresql_where=text("status = 'pending'")),
+        #: La consulta de recuperación: arrendamientos que han podido vencer.
+        Index("ix_job_lease", "lease_until", postgresql_where=text("status = 'running'")),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    #: Qué hay que calcular. El ejecutor decide qué función le corresponde.
+    kind: Mapped[str] = mapped_column(index=True)
+    #: Argumentos del cálculo, tal como los validará el ejecutor.
+    payload: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))
+    status: Mapped[str] = mapped_column(server_default=JobStatus.PENDING)
+    attempts: Mapped[int] = mapped_column(server_default=text("0"))
+    max_attempts: Mapped[int] = mapped_column(server_default=text("3"))
+    progress: Mapped[float] = mapped_column(server_default=text("0"))
+    greenhouse_id: Mapped[int | None] = mapped_column(ForeignKey("greenhouse.id"))
+    #: Quién lo pidió, para poder responderle y para la auditoría.
+    username: Mapped[str | None]
+    #: Identificador del proceso que lo tiene reclamado.
+    worker: Mapped[str | None]
+    created_at: Mapped[datetime]
+    claimed_at: Mapped[datetime | None]
+    lease_until: Mapped[datetime | None]
+    finished_at: Mapped[datetime | None]
+    result: Mapped[dict[str, Any] | None]
+    error: Mapped[str | None]
 
 
 #: Tablas que se convierten en hypertable cuando TimescaleDB está disponible.

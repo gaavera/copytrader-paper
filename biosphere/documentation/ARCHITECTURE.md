@@ -56,7 +56,18 @@ flowchart LR
   SIM --> MOD[models: ecuaciones]
   API --> TWIN[simulation: gemelo digital] --> MOD
   API --> INT[intelligence: ML y anomalías]
+  API -->|encola| JOBS[(tabla job)]
+  JOBS <--> W1[ejecutor 1]
+  JOBS <--> W2[ejecutor N]
+  W1 --> TWIN
 ```
+
+**Tres clases de proceso, y una se escala.** El motor es único por instalación: es el que mide,
+decide y actúa, y dos motores sobre la misma instalación se contradirían (lo impide un bloqueo
+consultivo de PostgreSQL). La API se puede replicar porque no guarda estado entre peticiones. Los
+**ejecutores de la cola** también, y es lo interesante: `docker compose up --scale worker=3` triplica
+la capacidad de cálculo sin coordinación ninguna, porque la cola reparte con `FOR UPDATE SKIP
+LOCKED`. Ninguno de los tres tiene por qué estar en la misma máquina.
 
 **API y motor son procesos distintos.** Si la web cae o se reinicia, el control sigue. El motor es el único que habla con los dispositivos: la API solo escribe una orden en la base de datos y el motor la valida y ejecuta.
 
@@ -347,3 +358,36 @@ interfaz aparentaría una capacidad que todavía no existe. Para activarlo cuand
    persona delante.
 
 Hasta que los cinco puntos existan, `DeviceMode.SIMULATED` es el único modo que el programa admite.
+
+## Cola de trabajos
+
+Un barrido de doscientos escenarios tarda minutos: no cabe en el tiempo de una petición web, y por
+eso el gemelo admite dos escenarios como máximo. La cola quita ese techo. La API escribe una fila en
+la tabla `job` y responde con su identificador; el navegador consulta el estado cuando quiere.
+
+| Pieza | Dónde | Qué hace |
+|---|---|---|
+| Tabla `job` | `database/schema.py` | La cola. Estado, intentos, arrendamiento, resultado y error |
+| Primitivas | `database/queue.py` | Encolar, reclamar, latir, terminar, fallar, recuperar |
+| Ejecutor | `backend/worker.py` | Proceso que coge trabajos y los calcula. Se pueden tener varios |
+| API | `POST /api/v1/jobs`, `GET /api/v1/jobs/{id}`, `GET /api/v1/queue` | Encolar y consultar |
+
+**Las dos garantías, y de dónde salen.**
+
+1. *No se ejecuta dos veces a la vez.* El reclamo es un `UPDATE` cuya subconsulta selecciona con
+   `FOR UPDATE SKIP LOCKED`: el primer ejecutor bloquea la fila y el segundo la **salta** en lugar de
+   esperarla, así que coge la siguiente y nadie se queda parado. Lo da PostgreSQL, no el cuidado del
+   programador.
+2. *Sobrevive a la caída de su ejecutor.* El reclamo deja un arrendamiento de 120 s que el ejecutor
+   renueva cada 30 mientras trabaja. Si el proceso muere, nadie lo renueva, vence, y
+   `recover_expired` devuelve el trabajo a la cola. Un trabajo que ya agotó sus intentos no vuelve:
+   si cada reclamo mata al ejecutor, repetirlo sin fin solo multiplica el daño.
+
+**Lo que no garantiza.** Que un trabajo se ejecute una sola vez *en total*. Un ejecutor puede
+terminar el cálculo y morir antes de guardarlo, y entonces el trabajo se repite. Que repetirlo sea
+inofensivo es responsabilidad de cada tipo de trabajo: los dos que hay son cálculos deterministas que
+escriben su resultado de una vez.
+
+**El ejecutor no manda sobre la instalación.** Solo calcula y escribe en `job`. Un trabajo que
+necesitara mover un equipo tendría que pasar por el motor y por el supervisor de seguridad, como
+cualquier otra orden; no hay atajo.

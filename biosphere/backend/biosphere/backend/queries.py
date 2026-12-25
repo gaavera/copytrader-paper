@@ -23,6 +23,18 @@ def get_greenhouse(session: Session, greenhouse_id: int) -> Greenhouse:
     return greenhouse
 
 
+def published_crop(session: Session, slug: str) -> Crop:
+    """Última versión publicada de un cultivo. La comparten la API y el ejecutor de la cola.
+
+    La clave de `crop` es un entero y el cultivo se pide por su nombre corto, así que buscarlo por
+    la clave primaria falla con un error de tipo en vez de con un «no existe».
+    """
+    found = session.scalar(select(Crop).where(Crop.slug == slug).order_by(Crop.version.desc()).limit(1))
+    if found is None:
+        raise HTTPException(404, f"No existe el cultivo '{slug}'")
+    return found
+
+
 def current_cycle(session: Session, greenhouse_id: int) -> tuple[CropCycle, CropProfile]:
     """Ciclo activo o, si no hay, el último."""
     row = session.execute(

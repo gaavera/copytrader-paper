@@ -254,3 +254,44 @@ Se integra siempre y se recorta la integral a [0, 1]. Ese recorte ya es el antis
 falta —no puede desbordarse— y además la deja bajar. Comprobado en lazo cerrado: la integral
 cargada se descarga en media hora, el sobrepaso se queda en 0,8 °C y la temperatura vuelve a la
 consigna. El test que lo fija está en `tests/test_automation.py`.
+
+## D-34 · La cola vive en PostgreSQL, no en un servicio de colas
+
+Lo normal para esto es Redis, RabbitMQ o Celery. Aquí la cola es una tabla.
+
+**Por qué.** Ya hay una base de datos transaccional en el camino de todos los datos, y PostgreSQL
+trae lo que hace falta: `FOR UPDATE SKIP LOCKED` para repartir sin que dos ejecutores se pisen, y
+transacciones para que encolar un trabajo y el cambio que lo motiva se confirmen juntos o no se
+confirme ninguno. Un segundo sistema traería su propia disponibilidad, su copia de seguridad, su
+despliegue y la posibilidad de que la cola y la base de datos discrepen. A esta escala, decenas de
+trabajos al día y cálculos de minutos, eso cuesta más de lo que resuelve.
+
+**Cuándo dejaría de valer.** Con miles de trabajos por segundo, la contención sobre la tabla y el
+coste del `vacuum` se notarían, y entonces sí tocaría un sistema dedicado. No es el caso, y
+construirlo ahora sería prepararse para un problema que no se tiene.
+
+**Lo que se pierde.** No hay entrega push: los ejecutores preguntan cada dos segundos. Para trabajos
+de minutos, dos segundos de latencia no son nada. Si algún día importaran, `LISTEN`/`NOTIFY` lo
+resuelve sin cambiar la tabla.
+
+## D-35 · El reclamo se confirma antes de calcular
+
+Se puede reclamar un trabajo y calcularlo dentro de la misma transacción. Tiene un atractivo
+evidente: si el proceso muere, PostgreSQL aborta la transacción y el reclamo se deshace solo, sin
+arrendamiento ni recuperación ninguna.
+
+No se hace, por dos razones. Una transacción abierta durante todo el cálculo —minutos— bloquea la
+limpieza de versiones antiguas de la tabla y mantiene una conexión ocupada sin hacer nada. Y, sobre
+todo, un trabajo que se deshace solo no deja rastro: nadie sabría que se intentó, cuántas veces ni
+con qué ejecutor, que es justo lo que hace falta cuando un trabajo tumba al ejecutor una y otra vez.
+Se confirma el reclamo, se cuenta el intento y el arrendamiento hace su trabajo.
+
+Dos detalles que costaron una vuelta:
+
+- **En JSONB, el `None` de Python no es el NULL de SQL.** Se guarda como el `null` de JSON, que
+  satisface `IS NOT NULL`. La restricción «un trabajo hecho tiene resultado» saltaba al fallar un
+  trabajo, porque su resultado vacío contaba como presente. Hay que pedir el NULL de SQL
+  explícitamente.
+- **Terminar exige seguir siendo el dueño.** `finish` y `heartbeat` llevan el nombre del ejecutor en
+  el `WHERE`. Sin eso, el caso peor es silencioso: el ejecutor se queda parado, otro recoge el
+  trabajo, el primero vuelve en sí y escribe su resultado encima del ajeno.

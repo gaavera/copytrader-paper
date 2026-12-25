@@ -4,7 +4,7 @@ import threading
 from collections.abc import AsyncIterator, Iterator, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, timedelta
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from zoneinfo import ZoneInfo
 
 from biosphere.automation.advice import Recommendation, recommend
@@ -19,6 +19,7 @@ from biosphere.backend.queries import (
     get_greenhouse,
     is_online,
     latest_readings,
+    published_crop,
     sensor_status,
     setpoints,
     targets,
@@ -36,11 +37,13 @@ from biosphere.backend.security import (
     authenticate,
     issue_token,
 )
+from biosphere.backend.worker import PAYLOADS
 from biosphere.core.actuators import ACTUATORS, ActuatorType, ControlMode, DeviceMode
 from biosphere.core.crops import CropProfile
 from biosphere.core.ports import CommandOrigin
 from biosphere.core.variables import VARIABLES, Variable
 from biosphere.database.passwords import hash_password
+from biosphere.database.queue import Counts, counts, enqueue
 from biosphere.database.schema import (
     Actuator,
     ActuatorCommand,
@@ -48,10 +51,10 @@ from biosphere.database.schema import (
     CommandStatus,
     Crop,
     CropCycle,
-    EngineState,
     Estimate,
     Event,
     Greenhouse,
+    Job,
     ResourceUsage,
     Sensor,
     SensorCalibration,
@@ -60,12 +63,13 @@ from biosphere.database.schema import (
     WeatherObservation,
 )
 from biosphere.iot import calibration as metrology
-from biosphere.models.greenhouse import MODEL_VERSION, State
+from biosphere.models.greenhouse import MODEL_VERSION
 from biosphere.models.psychrometrics import vapour_pressure_deficit
 from biosphere.simulation.scenarios import Result, Scenario, Tariffs, run_scenario
 from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import create_engine, func, select, text
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -362,6 +366,33 @@ class TwinIn(BaseModel):
     tariffs: Tariffs = Tariffs()
 
 
+class JobIn(BaseModel):
+    """Petición de encolado. El contenido lo valida el ejecutor, que es quien sabe hacerlo."""
+
+    kind: Literal["barrido", "optimizacion"]
+    payload: dict[str, Any]
+
+
+class JobOut(BaseModel):
+    """Estado de un trabajo. `result` solo viene cuando está hecho; `error`, cuando ha fallado."""
+
+    id: int
+    kind: str
+    status: Literal["pending", "running", "done", "failed"]
+    progress: float
+    attempts: int
+    max_attempts: int
+    username: str | None
+    greenhouse_id: int | None
+    created_at: datetime
+    claimed_at: datetime | None
+    finished_at: datetime | None
+    #: Hasta cuándo vale el arrendamiento del ejecutor que lo tiene. Vencido, otro puede recogerlo.
+    lease_until: datetime | None
+    result: dict[str, Any] | None
+    error: str | None
+
+
 class OptimiseIn(BaseModel):
     tariffs: Tariffs = Tariffs()
     weights: projection.Weights = projection.Weights()
@@ -558,15 +589,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         latest = select(Crop).ext(distinct_on(Crop.slug)).order_by(Crop.slug, Crop.version.desc())
         return [CropSummary(slug=c.slug, name=c.name, version=c.version) for c in session.scalars(latest)]
 
-    def _crop(session: Session, slug: str) -> Crop:
-        found = session.scalar(select(Crop).where(Crop.slug == slug).order_by(Crop.version.desc()).limit(1))
-        if found is None:
-            raise HTTPException(404, f"No existe el cultivo '{slug}'")
-        return found
-
     @app.get("/api/v1/crops/{slug}", tags=["cultivos"], summary="Perfil con la evidencia de cada valor")
     def crop(slug: str, _: UserDep, session: SessionDep) -> CropProfile:
-        return CropProfile.model_validate(_crop(session, slug).profile)
+        return CropProfile.model_validate(published_crop(session, slug).profile)
 
     # --- invernaderos -----------------------------------------------------------------
 
@@ -1050,7 +1075,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/api/v1/greenhouses/{gid}/cycles", tags=["cultivos"], status_code=201)
     def start_cycle(gid: int, body: CycleIn, user: OperatorDep, session: SessionDep) -> CycleOut:
-        g, new = get_greenhouse(session, gid), _crop(session, body.crop)
+        g, new = get_greenhouse(session, gid), published_crop(session, body.crop)
         today = datetime.now(ZoneInfo(g.timezone)).date()
         cycle = CropCycle(
             greenhouse_id=gid, crop_id=new.id, planted_on=today, plants_per_m2=body.plants_per_m2
@@ -1190,12 +1215,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def models(_: UserDep) -> list[ModelCard]:
         return MODELS
 
-    def _site(g: Greenhouse) -> projection.Site:
-        return projection.Site.model_validate(g, from_attributes=True)
-
-    def _current_state(state: EngineState) -> State:
-        return State(**state.data["state"])
-
     @app.get("/api/v1/greenhouses/{gid}/projection", tags=["inteligencia"], summary="Proyección a 7 días")
     def get_projection(gid: int, _: UserDep, session: SessionDep) -> projection.Projection:
         g, state = get_greenhouse(session, gid), engine_state(session, gid)
@@ -1213,14 +1232,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         with heavy:
             result = projection.project(
-                _current_state(state), state.data["fungal"], crop, _site(g), settings, state.ts, harvest
+                projection.current_state(state),
+                state.data["fungal"],
+                crop,
+                projection.site(g),
+                settings,
+                state.ts,
+                harvest,
             )
         projections[gid] = (key, result)
         return result
 
     @app.post("/api/v1/twin", tags=["gemelo digital"], summary="Simula uno o dos escenarios")
     def twin(body: TwinIn, _: UserDep, session: SessionDep) -> list[Result]:
-        crop = CropProfile.model_validate(_crop(session, body.crop).profile)
+        crop = CropProfile.model_validate(published_crop(session, body.crop).profile)
         with heavy:
             return [run_scenario(s, crop, body.days, body.tariffs) for s in body.scenarios]
 
@@ -1229,8 +1254,67 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         g, state = get_greenhouse(session, gid), engine_state(session, gid)
         with heavy:
             return projection.optimise(
-                _current_state(state), current_cycle(session, gid)[1], _site(g),
+                projection.current_state(state), current_cycle(session, gid)[1], projection.site(g),
                 ControlSettings.model_validate(g.control_settings), state.ts, body.tariffs, body.weights,
             )  # fmt: skip
+
+    # --- cola de trabajos -------------------------------------------------------------
+
+    def _job_out(job: Job) -> JobOut:
+        return JobOut.model_validate(job, from_attributes=True)
+
+    @app.post(
+        "/api/v1/jobs",
+        tags=["cola"],
+        status_code=202,
+        summary="Encola un cálculo largo; lo ejecuta el ejecutor, no la API",
+    )
+    def create_job(body: JobIn, user: OperatorDep, session: SessionDep) -> JobOut:
+        """Devuelve el trabajo recién encolado, no su resultado: para eso está la consulta.
+
+        La API no calcula nada aquí a propósito. Un barrido de doscientos escenarios tarda minutos,
+        y mantener abierta una petición durante minutos es lo que esta subfase viene a quitar.
+        """
+        try:
+            PAYLOADS[body.kind].model_validate(body.payload)
+        except ValidationError as bad:
+            raise RequestValidationError(bad.errors()) from bad
+        greenhouse_id = body.payload.get("greenhouse_id")
+        if isinstance(greenhouse_id, int):
+            get_greenhouse(session, greenhouse_id)  # 404 ahora y no dentro de media hora
+        job = enqueue(
+            session,
+            body.kind,
+            body.payload,
+            now=datetime.now(UTC),
+            greenhouse_id=greenhouse_id if isinstance(greenhouse_id, int) else None,
+            username=user.username,
+        )
+        session.commit()
+        return _job_out(job)
+
+    @app.get("/api/v1/jobs", tags=["cola"], summary="Trabajos recientes")
+    def jobs(
+        _: UserDep,
+        session: SessionDep,
+        status: Literal["pending", "running", "done", "failed"] | None = None,
+        limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    ) -> list[JobOut]:
+        query = select(Job)
+        if status is not None:
+            query = query.where(Job.status == status)
+        rows = session.scalars(query.order_by(Job.created_at.desc(), Job.id.desc()).limit(limit))
+        return [_job_out(job) for job in rows]
+
+    @app.get("/api/v1/jobs/{job_id}", tags=["cola"], summary="Estado y resultado de un trabajo")
+    def job(job_id: int, _: UserDep, session: SessionDep) -> JobOut:
+        found = session.get(Job, job_id)
+        if found is None:
+            raise HTTPException(404, "No existe ese trabajo")
+        return _job_out(found)
+
+    @app.get("/api/v1/queue", tags=["cola"], summary="Cuántos trabajos hay en cada estado")
+    def queue_counts(_: UserDep, session: SessionDep) -> Counts:
+        return counts(session)
 
     return app

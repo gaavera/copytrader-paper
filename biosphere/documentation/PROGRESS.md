@@ -38,7 +38,7 @@ sin construir y así se declara en la propia aplicación.
 | Interfaz (`frontend/`) | Diez secciones conectadas a la API real | Verificada a mano con capturas en escritorio, tableta y móvil |
 | Infraestructura | `docker compose up` con db, migraciones, api, motor y web | Probado de extremo a extremo |
 
-**Cifras actuales:** 341 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
+**Cifras actuales:** 366 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
 diseño con balances cerrados a error de redondeo.
 
 ## 2. Qué parece existir pero no es lo que aparenta
@@ -94,10 +94,15 @@ estorben, no errores.
 
 ## 5. Siguiente tarea concreta
 
-**Subfase 6.3 — Cola de trabajos.** Hoy los escenarios se calculan dentro de la petición web, y un
-barrido grande la bloquearía. Hace falta una cola en la propia base de datos, sin servicio nuevo: el
-trabajo se encola, un proceso aparte lo ejecuta y el resultado se consulta. Criterio de salida: un
-trabajo sobrevive a la caída del proceso que lo ejecutaba y nunca se ejecuta dos veces a la vez.
+**Subfase 6.4.** La cola ya está (6.3): un barrido de hasta 200 escenarios se encola y lo calculan
+uno o varios ejecutores, con los dos criterios comprobados con procesos de verdad. Lo que falta de la
+fase 6 es el ML de `intelligence/` entrenado con datos reales, que sigue siendo la única carpeta sin
+contenido útil.
+
+**Pendiente de la 6.3, declarado:** la cola no tiene interfaz. Se encola y se consulta por la API, y
+el frontend todavía no la muestra. No se ha hecho una pantalla porque no habría nada que enseñar
+hasta que un barrido sirva para algo concreto en la aplicación; cuando lo haya, la pantalla va con
+él.
 
 **Lo que queda pendiente y declarado** de la fase 5: el firmware de ESP32 está escrito pero sin
 compilar ni probar en una placa, y el modo `hardware` sigue bloqueado a propósito. El motor aún no
@@ -132,5 +137,6 @@ seguridad y la capa de proyección.
 | 2026-12 | 5.4 Equipo | Agente de la placa con interbloqueos propios probado contra mosquitto; firmware ESP32 escrito y declarado sin probar; 300 tests |
 | 2026-12 | 6.1 Diseño | Bloques al azar, unidad experimental frente a submuestra y diferencia detectable con la t no central; 311 tests |
 | 2026-12 | Revisión de 5.2-5.4 | La parada llega al agente real, latido, reconexión, perro guardián por separado y rearme; 321 tests |
+| 2026-12 | 6.3 Cola de trabajos | Cola en PostgreSQL con reclamo atómico y arrendamiento; ejecutor con barrido y optimización; 366 tests |
 | 2026-12 | Revisión del control | Integral del PI que no se descargaba: un grado de error estacionario permanente; 341 tests |
 | 2026-12 | Revisión científica | Cinco errores de física corregidos (oxígeno de la depuradora un 39 % alto, condensación de 86 W/m² ausente, oxígeno de mantenimiento, paso fijo inexacto, rebose del depósito); 340 tests |

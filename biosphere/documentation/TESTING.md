@@ -20,6 +20,8 @@ son propiedades que deben cumplirse por física, por matemáticas o por segurida
 | Cadena completa con equipo | Orden recortada, caducada, válvula que se cierra sola, perro guardián | `tests/test_device.py` |
 | Diseño experimental | Bloque completo, sorteo repetible, submuestras que no inflan, potencia de tabla | `tests/test_design.py` |
 | Informe de experimento | Se niega a empezar sin potencia, huella reproducible, conclusión fiel al análisis | `tests/test_report.py` |
+| Cola de trabajos | Cuatro **procesos** contra veinte trabajos sin solapes, y un ejecutor muerto con SIGKILL cuyo trabajo recoge otro | `tests/test_queue.py` |
+| Ejecutor y su API | Barrido con su procedencia, petición inválida que no se reintenta, encolar sin calcular | `tests/test_worker.py` |
 | Oxígeno y balances | Estequiometría deducida, no un intervalo ancho; convergencia del paso, no estabilidad | `tests/test_wastewater.py`, `tests/test_bioreactor.py` |
 | Enlace MQTT real | Órdenes sin retener, estado retenido, testamento del equipo, basura descartada | `tests/test_mqtt.py` |
 | Gemelo y asimilación | Descriptor validado, mejora medida frente a simular a ciegas, bandas calibradas | `tests/test_twin.py`, `tests/test_assimilation.py`, `tests/test_forecast.py` |

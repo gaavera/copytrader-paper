@@ -58,13 +58,15 @@ y lo dicen:
 sudo apt install mosquitto      # o el paquete equivalente de tu sistema
 ```
 
-Para trabajar sin Docker hacen falta dos procesos, además de la base de datos:
+Para trabajar sin Docker hacen falta tres procesos, además de la base de datos. El motor es único
+por instalación; de ejecutores de la cola puede haber los que se quiera:
 
 ```bash
 export BIOSPHERE_DATABASE_URL=... BIOSPHERE_SECRET_KEY=...   # 32 caracteres o más
 uv run alembic upgrade head
 BIOSPHERE_ADMIN_USER=admin BIOSPHERE_ADMIN_PASSWORD=... uv run python -m biosphere.database.seed
 uv run python -m biosphere.backend.engine &                   # motor de control
+uv run python -m biosphere.backend.worker &                   # cálculos largos de la cola
 uv run uvicorn --factory biosphere.backend.app:create_app --port 8000 &
 cd frontend && npm install && npm run dev                     # http://localhost:3000
 ```

@@ -34,6 +34,17 @@ class Site(BaseModel):
     height_m: float
 
 
+def site(greenhouse: Any) -> Site:
+    """Sitio a partir de la fila del invernadero. Aquí, y no en la API, porque también lo necesita
+    el ejecutor de la cola: dos copias de la misma conversión acabarían separándose."""
+    return Site.model_validate(greenhouse, from_attributes=True)
+
+
+def current_state(engine_state: Any) -> State:
+    """Estado del modelo tal como lo dejó el motor en su última vuelta."""
+    return State(**engine_state.data["state"])
+
+
 class Run(BaseModel):
     totals: Totals
     biomass: list[float]  # g MS/m², cada 6 h

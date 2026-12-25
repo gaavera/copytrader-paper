@@ -52,6 +52,15 @@ services:
     depends_on:
       migrate: {condition: service_completed_successfully}
 
+  # Cálculos largos de la cola. Al contrario que el motor, este sí se puede escalar: la cola
+  # garantiza que dos ejecutores nunca cojan el mismo trabajo (`docker compose up --scale worker=3`).
+  worker:
+    <<: *backend
+    command: python -m biosphere.backend.worker
+    restart: unless-stopped
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
   web:
     build: {context: ., dockerfile: infrastructure/Dockerfile.frontend}
     image: biosphere-web
