@@ -7,10 +7,11 @@ import math
 
 import numpy as np
 import pytest
+from biosphere.core.provenance import Provenance, Quality
 from biosphere.models.instruments import (
     Actuator,
     ActuatorSpec,
-    Quality,
+    Condition,
     Sensor,
     SensorSpec,
 )
@@ -25,8 +26,8 @@ def sensor(spec: SensorSpec, seed: int = 7) -> Sensor:
 def test_a_perfect_sensor_returns_the_true_value_marked_as_simulated() -> None:
     reading = sensor(CLEAN).read(21.4, 60.0)
     assert reading.value == 21.4
-    assert reading.quality is Quality.GOOD
-    assert reading.origin == "simulated"  # nunca "measured": esto no es una medición
+    assert reading.condition is Condition.NOMINAL and reading.quality is Quality.GOOD
+    assert reading.origin is Provenance.SIMULATED  # nunca MEASURED: esto no es una medición
     assert reading.unit == "°C" and reading.usable
     assert reading.uncertainty == 0.0
 
@@ -61,10 +62,11 @@ def test_drift_accumulates_with_time_and_calibration_resets_it() -> None:
 def test_drift_larger_than_the_noise_makes_the_reading_uncertain() -> None:
     spec = SensorSpec("ph", "pH", 0.0, 14.0, noise=0.01, drift=0.2)
     instrument = sensor(spec)
-    assert instrument.read(7.0, 3600.0).quality is Quality.GOOD  # una hora: deriva pequeña
+    assert instrument.read(7.0, 3600.0).condition is Condition.NOMINAL  # una hora: deriva pequeña
     for _ in range(24):
         reading = instrument.read(7.0, 3600.0)
-    assert reading.quality is Quality.UNCERTAIN  # un día después, la deriva domina
+    assert reading.condition is Condition.DRIFTING  # un día después, la deriva domina
+    assert reading.quality is Quality.SUSPECT and reading.usable
 
 
 def test_resolution_quantises_the_reading() -> None:
@@ -78,18 +80,20 @@ def test_resolution_quantises_the_reading() -> None:
 def test_saturation_is_declared_instead_of_silently_clipped() -> None:
     instrument = sensor(CLEAN)
     high = instrument.read(80.0, 60.0)
-    assert high.value == 60.0 and high.quality is Quality.SATURATED
+    assert high.value == 60.0 and high.condition is Condition.SATURATED
+    assert high.quality is Quality.BAD
     assert not high.usable  # el valor real se desconoce: el control no debe usarlo
     low = instrument.read(-40.0, 60.0)
-    assert low.value == -10.0 and low.quality is Quality.SATURATED
+    assert low.value == -10.0 and low.condition is Condition.SATURATED
 
 
 def test_outside_the_calibrated_range_the_reading_is_only_uncertain() -> None:
     spec = SensorSpec("temperatura", "°C", -10.0, 60.0, calibrated_range=(0.0, 40.0))
     instrument = sensor(spec)
-    assert instrument.read(20.0, 60.0).quality is Quality.GOOD
+    assert instrument.read(20.0, 60.0).condition is Condition.NOMINAL
     far = instrument.read(50.0, 60.0)
-    assert far.quality is Quality.UNCERTAIN  # dentro del fondo de escala, fuera de la calibración
+    # Dentro del fondo de escala, fuera de la calibración: se puede usar, con reservas
+    assert far.condition is Condition.OUT_OF_CALIBRATION and far.quality is Quality.SUSPECT
     assert far.usable and far.value == 50.0
 
 
@@ -108,11 +112,11 @@ def test_a_faulty_sensor_says_so_and_its_value_means_nothing() -> None:
     instrument = sensor(CLEAN)
     instrument.fail()
     reading = instrument.read(25.0, 60.0)
-    assert reading.quality is Quality.FAULT
+    assert reading.condition is Condition.FAULTY and reading.quality is Quality.BAD
     assert not reading.usable
     assert reading.uncertainty == math.inf  # no hay incertidumbre que declarar: no mide
     instrument.fail(faulty=False)
-    assert instrument.read(25.0, 60.0).quality is Quality.GOOD
+    assert instrument.read(25.0, 60.0).condition is Condition.NOMINAL
 
 
 def test_an_actuator_clips_the_command_to_its_travel() -> None:

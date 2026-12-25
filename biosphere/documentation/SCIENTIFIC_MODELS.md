@@ -246,13 +246,13 @@ En [`instruments.py`](../models/biosphere/models/instruments.py). No modelan bio
 | Deriva | Por día, acumulativa; se borra al calibrar | 0,1 pH/día da exactamente +0,1 tras un día |
 | Resolución | Cuantiza la lectura al escalón | 20,2 °C se lee 20,0 con escalón de 0,5; incertidumbre = escalón/√12 |
 | Retardo | Cola del valor verdadero | Un escalón tarda en aparecer los segundos declarados |
-| Saturación | Recorta **y lo declara** | Fuera de escala, `SATURATED` y `usable = False` |
-| Avería | Lectura sin significado | `FAULT`, incertidumbre infinita |
+| Saturación | Recorta **y lo declara** | Fuera de escala, condición `saturado` y `usable = False` |
+| Avería | Lectura sin significado | Condición `averiado`, incertidumbre infinita |
 
 El orden importa: el retardo se aplica a la magnitud física, antes de añadir el ruido y la deriva, porque lo que llega tarde es la temperatura, no el error del termómetro.
 
-**Calidad de cada lectura**, en el orden en que la interpretaría un operador: buena, dudosa (fuera del intervalo calibrado, o con deriva que ya pesa más que el ruido), saturada y averiada. Solo las dos primeras son utilizables por un lazo de control.
+**Dos niveles de información, no uno.** La *calidad* usa el vocabulario del núcleo (`Quality`: buena, dudosa, mala), que es con el que deciden la base de datos y los lazos de control; la *condición* dice el motivo (nominal, fuera de calibración, derivando, saturado, averiado), que es lo que sirve para diagnosticar. No se define aquí una procedencia ni una calidad paralelas: reutilizar las del núcleo es lo que impide que acaben divergiendo.
 
 Los actuadores llevan recorrido, banda muerta, límite de velocidad y respuesta de primer orden; `command` registra la orden y `advance` mueve la posición, separación que impide el salto instantáneo que un modelo ingenuo permite. Con límite y constante de tiempo a la vez manda el más lento de los dos.
 
-**Toda lectura sale con `origin="simulated"`.** El contrato con hardware real de la fase 5 producirá `origin="measured"`, y el tipo obliga a declararlo: es la garantía estructural de que una simulación no puede pasar por una medición.
+**Toda lectura sale con `Provenance.SIMULATED`**, y el tipo lo impone: construir una con otra procedencia lanza un error. El hardware real de la fase 5 producirá `MEASURED`. Es la garantía estructural de que una simulación no puede pasar por una medición.

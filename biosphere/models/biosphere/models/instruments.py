@@ -5,9 +5,15 @@ resolución, saturación y averías, y confundirlos es la causa de que un contro
 simulación falle en campo. Esta capa hace explícita esa diferencia, y es la misma para cualquier
 sistema: invernadero, biorreactor o depuradora.
 
-**Nada de esto convierte una simulación en una medición.** Toda lectura generada aquí sale marcada
-con `origin="simulated"`; el contrato con el hardware real de la fase 5 producirá `origin="measured"`
-y los dos no deben mezclarse nunca sin distinguirlos.
+**Nada de esto convierte una simulación en una medición.** Toda lectura sale con
+`Provenance.SIMULATED`, el mismo tipo que usa el resto de la aplicación; el hardware real de la
+fase 5 producirá `MEASURED`. No se define aquí una procedencia paralela: duplicar ese vocabulario
+sería justo la forma de acabar mezclándolos.
+
+La calidad se expresa con el `Quality` del núcleo (buena, dudosa, mala), que es lo que entienden la
+base de datos y los lazos de control, y se acompaña de un `Condition` con el **motivo**: fuera de
+calibración, derivando, saturado o averiado. Lo primero sirve para decidir; lo segundo, para
+diagnosticar.
 
 El generador de números aleatorios se pasa siempre desde fuera: sin semilla no hay experimento
 reproducible.
@@ -17,21 +23,29 @@ import math
 from collections import deque
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Literal
 
 import numpy as np
-
-#: Procedencia de un valor. El tipo obliga a declararla en cada lectura.
-type Origin = Literal["simulated", "measured"]
+from biosphere.core.provenance import Provenance, Quality
 
 
-class Quality(StrEnum):
-    """Calidad de una lectura, en el orden en que un operador la interpretaría."""
+class Condition(StrEnum):
+    """Por qué una lectura tiene la calidad que tiene. Es el diagnóstico, no la decisión."""
 
-    GOOD = "buena"
-    UNCERTAIN = "dudosa"  # fuera del intervalo calibrado, o deriva ya apreciable
-    SATURATED = "saturada"  # el valor real se sale del fondo de escala: se desconoce cuánto
-    FAULT = "averiada"  # el sensor no está midiendo: valor sin ningún significado físico
+    NOMINAL = "nominal"
+    OUT_OF_CALIBRATION = "fuera_de_calibracion"  # dentro de escala, fuera del intervalo calibrado
+    DRIFTING = "derivando"  # la deriva acumulada ya pesa más que el ruido
+    SATURATED = "saturado"  # el valor real se sale del fondo de escala: se desconoce cuánto
+    FAULTY = "averiado"  # el sensor no mide: el valor no tiene significado físico
+
+
+#: Qué calidad corresponde a cada condición. Solo lo saturado y lo averiado son inservibles.
+QUALITY_OF = {
+    Condition.NOMINAL: Quality.GOOD,
+    Condition.OUT_OF_CALIBRATION: Quality.SUSPECT,
+    Condition.DRIFTING: Quality.SUSPECT,
+    Condition.SATURATED: Quality.BAD,
+    Condition.FAULTY: Quality.BAD,
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,15 +55,24 @@ class Reading:
     sensor: str
     value: float
     unit: str
-    quality: Quality
-    origin: Origin
+    condition: Condition
     seconds: float  # momento al que corresponde el valor, no en el que se entrega
     uncertainty: float  # desviación típica declarada, en las unidades de la medida
+    origin: Provenance = Provenance.SIMULATED
+
+    def __post_init__(self) -> None:
+        if self.origin is not Provenance.SIMULATED:
+            raise ValueError("Un sensor virtual no puede declarar otra procedencia")
+
+    @property
+    def quality(self) -> Quality:
+        """La calidad en el vocabulario del núcleo, que es con el que se decide."""
+        return QUALITY_OF[self.condition]
 
     @property
     def usable(self) -> bool:
         """Si un lazo de control debería hacer caso a esta lectura."""
-        return self.quality in (Quality.GOOD, Quality.UNCERTAIN)
+        return self.quality is not Quality.BAD
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,7 +136,7 @@ class Sensor:
 
         if self.faulty:
             return Reading(
-                spec.name, spec.minimum, spec.unit, Quality.FAULT, "simulated", self.elapsed_seconds, math.inf
+                spec.name, spec.minimum, spec.unit, Condition.FAULTY, self.elapsed_seconds, math.inf
             )
 
         # El retardo se aplica sobre el valor verdadero, antes del ruido: lo que llega tarde es la
@@ -127,9 +150,9 @@ class Sensor:
         if spec.resolution > 0:
             value = round(value / spec.resolution) * spec.resolution
 
-        quality = Quality.SATURATED if saturated else self._quality(value, drift)
+        condition = Condition.SATURATED if saturated else self._condition(value, drift)
         uncertainty = math.hypot(spec.noise, spec.resolution / math.sqrt(12) if spec.resolution else 0.0)
-        return Reading(spec.name, value, spec.unit, quality, "simulated", self.elapsed_seconds, uncertainty)
+        return Reading(spec.name, value, spec.unit, condition, self.elapsed_seconds, uncertainty)
 
     def _delay(self, true_value: float, dt_seconds: float) -> float:
         if self.spec.delay_seconds <= 0:
@@ -142,15 +165,15 @@ class Sensor:
             self._queue.popleft()
         return self._queue[0][1]
 
-    def _quality(self, value: float, drift: float) -> Quality:
+    def _condition(self, value: float, drift: float) -> Condition:
         if self.spec.calibrated_range is not None:
             low, high = self.spec.calibrated_range
             if not low <= value <= high:
-                return Quality.UNCERTAIN
+                return Condition.OUT_OF_CALIBRATION
         # Si la deriva ya pesa más que el ruido, la lectura es dudosa aunque parezca limpia
         if self.spec.noise > 0 and abs(drift) > 2 * self.spec.noise:
-            return Quality.UNCERTAIN
-        return Quality.GOOD
+            return Condition.DRIFTING
+        return Condition.NOMINAL
 
 
 @dataclass(frozen=True, slots=True)
