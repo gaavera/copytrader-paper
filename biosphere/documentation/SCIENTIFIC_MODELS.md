@@ -164,3 +164,11 @@ Funciones puras en [`kinetics.py`](../models/biosphere/models/kinetics.py), comu
 | $k_La$ [VANTRIET-1979] **[A]** | $0{,}026\,(P/V)^{0{,}4}\,v_s^{0{,}5}$ | Agitar y airear crean superficie de contacto | Agua sin electrolitos, 500 a 10 000 W/m³, error de un 40 % |
 
 Fuera de su intervalo, la saturación y el $k_La$ devuelven error en vez de extrapolar.
+
+## 11. Métodos numéricos fuera de línea
+
+En [`numerics.py`](../models/biosphere/models/numerics.py), sobre SciPy. Todos devuelven un error si no hay solución fiable.
+
+- **Trayectorias (LSODA).** Un sistema es *rígido* cuando mezcla procesos muy rápidos y muy lentos: un método explícito debe dar pasos al ritmo del rápido aunque solo interese el lento. LSODA pasa a un método implícito cuando lo detecta.
+- **Estado estacionario.** El punto en el que todas las derivadas valen cero. Es *estable* si los autovalores de la matriz jacobiana tienen parte real negativa: cualquier empujón pequeño se amortigua. Puede haber varios y solo se encuentra el cercano al punto de partida.
+- **Sensibilidad local.** Cuánto cambia el resultado, en %, por cada 1 % que cambia un parámetro. Dice qué parámetro merece medirse bien. No ve interacciones.

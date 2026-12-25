@@ -84,3 +84,9 @@ comprobación de unidades; el lienzo nodal, después. **Motivo:** el valor está
 ## D-17 · Sin integración continua en este repositorio
 *Diciembre 2026.* Añadirla tocaría la configuración de otro proyecto que vive en el mismo
 repositorio. Se resolverá al mover BIOSPHERE a repositorio propio.
+
+## D-18 · Dos formas de integrar, cada una para lo suyo
+*Diciembre 2026.* El motor en tiempo real sigue con RK4 de paso fijo (`dynamics`); los estudios fuera
+de línea usan SciPy (`numerics`), con control de error y métodos implícitos. **Alternativa
+descartada:** escribir un método implícito propio, trabajo ya resuelto y probado en SciPy. **Coste:**
+dos dependencias más, NumPy y SciPy.

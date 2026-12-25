@@ -13,6 +13,7 @@ sin construir y así se declara en la propia aplicación.
 |---|---|---|
 | Motor numérico (`models/dynamics.py`) | RK4 genérico con paso acotado, dominio de estados con unidades, registro de sistemas | `tests/test_dynamics.py`: regresión cifra a cifra, orden 4 verificado, fichas incompletas rechazadas |
 | Cinética y oxígeno (`models/kinetics.py`) | Monod, Michaelis-Menten, inhibiciones, temperatura, rendimientos, saturación y kLa | `tests/test_kinetics.py`: máximos, límites y pendientes analíticos |
+| Métodos numéricos (`models/numerics.py`) | Sistemas rígidos, estado estacionario y sensibilidad | `tests/test_numerics.py`: problemas con solución exacta |
 | Modelo de invernadero (`models/greenhouse.py`) | 9 estados: aire, vapor, CO2, sustrato, agua, sales, pH, biomasa y depósito | `tests/test_models.py`: cierre de balances, convergencia, signos de respuesta |
 | Invernadero virtual (`simulation/plant.py`) | Instrumentos con ruido, deriva y averías programables | Usado por el motor y por los tests de extremo a extremo |
 | Gemelo digital (`simulation/twin.py`) | Escenarios A/B a 24 h, 7 y 30 días con agua, energía, crecimiento, estrés y coste | `tests/test_api.py`: dos escenarios completos, rechazo de horizontes no admitidos |
@@ -24,7 +25,7 @@ sin construir y así se declara en la propia aplicación.
 | Interfaz (`frontend/`) | Diez secciones conectadas a la API real | Verificada a mano con capturas en escritorio, tableta y móvil |
 | Infraestructura | `docker compose up` con db, migraciones, api, motor y web | Probado de extremo a extremo |
 
-**Cifras actuales:** 134 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
+**Cifras actuales:** 140 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
 diseño con balances cerrados a error de redondeo.
 
 ## 2. Qué parece existir pero no es lo que aparenta
@@ -63,7 +64,7 @@ estorben, no errores.
 | Fase del roadmap | Estado |
 |---|---|
 | 1. Arquitectura e infraestructura | **Completa** |
-| 2. Motor científico y matemático | **Parcial**: integrador genérico, balances y transferencia de calor y masa del invernadero hechos; cinética y transferencia de oxígeno hechas; faltan los métodos numéricos avanzados |
+| 2. Motor científico y matemático | **Parcial**: integrador genérico, balances y transferencia de calor y masa del invernadero hechos; cinética y transferencia de oxígeno y métodos numéricos hechos; falta el paquete de experimentos |
 | 3. Simulación de sistemas biológicos | **Parcial**: invernadero completo; biorreactor, aguas y circuitos hidráulicos pendientes |
 | 4. Gemelo digital universal | **Parcial**: gemelo del invernadero hecho; no es universal todavía |
 | 5. Bioinstrumentación y hardware | Pendiente, bloqueado a propósito |
@@ -80,9 +81,8 @@ estorben, no errores.
 
 ## 5. Siguiente tarea concreta
 
-**Subfase 2.3 — Métodos numéricos.** Sistemas rígidos, estado estacionario con su estabilidad y
-sensibilidad local de los parámetros. La necesita el biorreactor (3.2): el oxígeno cambia en segundos
-y la biomasa en horas.
+**Subfase 2.4 — Experimentos sin interfaz.** Barridos de parámetros reproducibles desde Python, con
+los resultados en CSV y un registro de versión, parámetros y semilla.
 
 ## 6. Registro de avance
 
@@ -92,3 +92,4 @@ y la biomasa en horas.
 | 2026-12 | 2.1, 3.1 invernadero, 4.x gemelo, control y seguridad, interfaz | Aplicación completa con datos simulados; 98 tests |
 | 2026-12 | 2.1 motor genérico | `dynamics.py` y registro de sistemas; invernadero reescrito encima **con resultados idénticos cifra a cifra**; 109 tests |
 | 2026-12 | 2.2 cinética | `kinetics.py`: doce funciones contrastadas con resultados analíticos; 134 tests |
+| 2026-12 | 2.3 métodos numéricos | `numerics.py`: sistemas rígidos, estado estacionario con estabilidad y sensibilidad; 140 tests |
