@@ -1,7 +1,7 @@
 import csv
 import io
 import threading
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Iterator, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Literal
@@ -54,10 +54,12 @@ from biosphere.database.schema import (
     Greenhouse,
     ResourceUsage,
     Sensor,
+    SensorCalibration,
     SensorReading,
     User,
     WeatherObservation,
 )
+from biosphere.iot import calibration as metrology
 from biosphere.models.greenhouse import MODEL_VERSION, State
 from biosphere.models.psychrometrics import vapour_pressure_deficit
 from biosphere.simulation.scenarios import Result, Scenario, Tariffs, run_scenario
@@ -123,6 +125,48 @@ class GreenhouseOut(BaseModel):
     crop: str
     control_mode: ControlMode
     device_mode: DeviceMode
+
+
+class CalibrationIn(BaseModel):
+    """Una comparación contra un patrón. El patrón es obligatorio: sin él no hay trazabilidad."""
+
+    ts: datetime
+    reference: float
+    measured: float
+    standard: str = Field(min_length=1, max_length=120)
+    interval_days: int = Field(default=90, ge=1, le=3650)
+    note: str | None = Field(default=None, max_length=500)
+
+
+class CalibrationOut(BaseModel):
+    id: int
+    sensor_id: str
+    ts: datetime
+    reference: float
+    measured: float
+    standard: str
+    operator: str
+    interval_days: int
+    note: str | None
+
+
+class CalibrationStatus(BaseModel):
+    """Lo que se puede afirmar hoy de un instrumento a partir de su historial."""
+
+    sensor_id: str
+    label: str
+    unit: str
+    applies: bool  # en modo simulado no hay instrumento que calibrar, y se dice en vez de avisar
+    calibrations: int
+    last: datetime | None
+    days_since: float | None
+    interval_days: float
+    due_in_days: float | None
+    overdue: bool
+    offset: float | None  # corrección del cero de la última calibración
+    gain: float | None  # None si solo hubo un patrón: con un punto no se afirma ganancia
+    drift_per_day: float | None
+    expected_error: float | None  # error de cero que cabe esperar hoy
 
 
 class SensorOut(BaseModel):
@@ -887,6 +931,94 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/v1/commands/{command_id}/reject", tags=["control"])
     def reject(command_id: int, user: OperatorDep, session: SessionDep) -> CommandOut:
         return _decide(command_id, user, session, approve=False)
+
+    # --- calibración ------------------------------------------------------------------
+
+    def _points(session: Session, sensor_id: str) -> list[metrology.Point]:
+        rows = session.scalars(
+            select(SensorCalibration)
+            .where(SensorCalibration.sensor_id == sensor_id)
+            .order_by(SensorCalibration.ts)
+        )
+        return [metrology.Point(r.ts, r.reference, r.measured, r.standard) for r in rows]
+
+    def _history(points: Sequence[metrology.Point]) -> list[metrology.Fit]:
+        """Una calibración por sesión: los puntos del mismo día son una sola comparación."""
+        by_day: dict[date, list[metrology.Point]] = {}
+        for point in points:
+            by_day.setdefault(point.ts.date(), []).append(point)
+        return [metrology.fit(session_points) for _, session_points in sorted(by_day.items())]
+
+    @app.get("/api/v1/sensors/{sensor_id}/calibrations", tags=["dispositivos"])
+    def calibrations(sensor_id: str, _: UserDep, session: SessionDep) -> list[CalibrationOut]:
+        if session.get(Sensor, sensor_id) is None:
+            raise HTTPException(404, "No existe ese sensor")
+        rows = session.scalars(
+            select(SensorCalibration)
+            .where(SensorCalibration.sensor_id == sensor_id)
+            .order_by(SensorCalibration.ts.desc())
+        )
+        return [CalibrationOut.model_validate(r, from_attributes=True) for r in rows]
+
+    @app.post("/api/v1/sensors/{sensor_id}/calibrations", tags=["dispositivos"], status_code=201)
+    def add_calibration(
+        sensor_id: str, body: CalibrationIn, user: OperatorDep, session: SessionDep
+    ) -> CalibrationOut:
+        sensor = session.get(Sensor, sensor_id)
+        if sensor is None:
+            raise HTTPException(404, "No existe ese sensor")
+        if body.ts > datetime.now(UTC):
+            raise HTTPException(422, "Una calibración no puede estar fechada en el futuro")
+        record = SensorCalibration(
+            sensor_id=sensor_id, ts=body.ts, reference=body.reference, measured=body.measured,
+            standard=body.standard, operator=user.username, interval_days=body.interval_days,
+            note=body.note,
+        )  # fmt: skip
+        session.add(record)
+        error = body.measured - body.reference
+        _audit(
+            session, user, sensor.greenhouse_id,
+            f"Calibración de {sensor_id} con {body.standard}: error {error:+.4g} {sensor.unit}",
+        )  # fmt: skip
+        session.commit()
+        return CalibrationOut.model_validate(record, from_attributes=True)
+
+    @app.get("/api/v1/greenhouses/{gid}/calibration", tags=["dispositivos"])
+    def calibration_status(gid: int, _: UserDep, session: SessionDep) -> list[CalibrationStatus]:
+        """Estado de calibración de todos los sensores del invernadero, los que faltan incluidos."""
+        greenhouse = get_greenhouse(session, gid)
+        now = datetime.now(UTC)
+        # Un sensor simulado no deriva ni se ensucia: la calibración de instrumento no le aplica.
+        applies = DeviceMode(greenhouse.device_mode) is DeviceMode.HARDWARE
+        out = []
+        for sensor in session.scalars(select(Sensor).where(Sensor.greenhouse_id == gid)):
+            points = _points(session, sensor.id)
+            history = _history(points)
+            interval = next(
+                (
+                    row.interval_days
+                    for row in session.scalars(
+                        select(SensorCalibration)
+                        .where(SensorCalibration.sensor_id == sensor.id)
+                        .order_by(SensorCalibration.ts.desc())
+                        .limit(1)
+                    )
+                ),
+                90,
+            )
+            state = metrology.status(history, now, interval_days=interval)
+            latest = history[-1] if history else None
+            out.append(
+                CalibrationStatus(
+                    sensor_id=sensor.id, label=VARIABLES[Variable(sensor.variable)].label, unit=sensor.unit,
+                    applies=applies, calibrations=len(history), last=state.last, days_since=state.days_since,
+                    interval_days=state.interval_days, due_in_days=state.due_in_days,
+                    overdue=state.overdue, offset=latest.offset if latest else None,
+                    gain=None if latest is None or latest.single_point else latest.gain,
+                    drift_per_day=state.drift_per_day, expected_error=state.expected_error,
+                )
+            )  # fmt: skip
+        return out
 
     @app.patch("/api/v1/sensors/{sensor_id}", tags=["dispositivos"], status_code=204)
     def patch_sensor(sensor_id: str, body: DeviceIn, user: AdminDep, session: SessionDep) -> None:

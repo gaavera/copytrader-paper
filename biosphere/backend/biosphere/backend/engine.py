@@ -19,7 +19,7 @@ from biosphere.automation.controller import Controller, Decision, Outside
 from biosphere.automation.safety import SafetyContext, supervise
 from biosphere.automation.settings import ControlSettings, Setpoints
 from biosphere.backend.config import Settings
-from biosphere.core.actuators import ACTUATORS, ActuatorType, ControlMode
+from biosphere.core.actuators import ACTUATORS, ActuatorType, ControlMode, DeviceMode
 from biosphere.core.crops import CropProfile
 from biosphere.core.ports import Command, CommandOrigin
 from biosphere.core.provenance import Provenance, Quality
@@ -40,6 +40,7 @@ from biosphere.database.schema import (
     Greenhouse,
     ResourceUsage,
     Sensor,
+    SensorCalibration,
     SensorReading,
     WeatherObservation,
 )
@@ -95,6 +96,7 @@ class GreenhouseRunner:
         self.zone = ZoneInfo(greenhouse.timezone)
         self.area = greenhouse.floor_area_m2
         self.structure = Structure(height=greenhouse.height_m)
+        self.device_mode = DeviceMode(greenhouse.device_mode)
         self.weather = SyntheticWeather(greenhouse.latitude, greenhouse.longitude, seed=1)
         self.quality = QualityMonitor()
         self.last_good: dict[Variable, tuple[float, datetime]] = {}
@@ -103,6 +105,8 @@ class GreenhouseRunner:
         self.rows: dict[type[Base], list[dict[str, Any]]] = {}
         self.usage: dict[datetime, dict[str, Any]] = {}
         self.breach_since: dict[str, datetime] = {}
+        self.calibration_checked: datetime | None = None
+        self.calibration_debt: dict[str, str] = {}
         self.last_estimate: datetime | None = None
         self.last_weather: datetime | None = None
         self.levels = dict.fromkeys(ActuatorType, 0.0)
@@ -540,8 +544,50 @@ class GreenhouseRunner:
                 source=Provenance.ESTIMATED.value, model_version=MODEL_VERSION,
             )  # fmt: skip
 
+    #: Cada cuánto se consulta el historial de calibraciones. No hace falta más a menudo: una
+    #: calibración vencida lo lleva estando horas, y la consulta es a base de datos.
+    CALIBRATION_CHECK_HOURS = 6
+
+    def _calibration_debt(self, session: Session, now: datetime) -> dict[str, str]:
+        """Sensores cuya calibración ha vencido, con el motivo. Consultado de tanto en tanto.
+
+        Un sensor vencido **sigue midiendo** y su lectura se sigue usando: lo que se pierde no es el
+        dato, es la posibilidad de defenderlo. Por eso es aviso y no descarte.
+
+        En modo simulado no hay nada que calibrar: un sensor virtual no deriva ni se ensucia, y
+        avisar de que «nunca se ha calibrado» sería un aviso inventado. Calibrar un modelo es otra
+        cosa, y no se llama calibración de instrumento.
+        """
+        if self.device_mode is not DeviceMode.HARDWARE:
+            return {}
+        checked = self.calibration_checked
+        if checked is not None and (now - checked).total_seconds() < self.CALIBRATION_CHECK_HOURS * 3600:
+            return self.calibration_debt
+        latest = (
+            select(
+                SensorCalibration.sensor_id,
+                func.max(SensorCalibration.ts).label("ts"),
+                func.min(SensorCalibration.interval_days).label("interval_days"),
+            )
+            .where(SensorCalibration.sensor_id.in_([s.id for s in self.sensors]))
+            .group_by(SensorCalibration.sensor_id)
+            .subquery()
+        )
+        last = {row.sensor_id: (row.ts, row.interval_days) for row in session.execute(select(latest))}
+        debt: dict[str, str] = {}
+        for sensor in self.sensors:
+            if sensor.id not in last:
+                debt[sensor.id] = "nunca se ha calibrado"
+                continue
+            when, interval = last[sensor.id]
+            days = (now - when).total_seconds() / 86400
+            if days > interval:
+                debt[sensor.id] = f"{days:.0f} días sin calibrar, con un intervalo de {interval}"
+        self.calibration_checked, self.calibration_debt = now, debt
+        return debt
+
     def _conditions(
-        self, values: dict[Variable, float | None], local: datetime
+        self, values: dict[Variable, float | None], local: datetime, calibration: dict[str, str]
     ) -> dict[str, tuple[bool, float, str, str]]:
         """clave → (activa, minutos que debe durar, gravedad, mensaje)."""
         climate, root = self.crop.climate, self.crop.root_zone
@@ -571,6 +617,8 @@ class GreenhouseRunner:
             missing = sensor.enabled and values[Variable(sensor.variable)] is None
             name = f"{sensor.id} sin lectura fiable"
             out[f"stale:{sensor.id}"] = (missing, 0, "critical", name)
+        for sensor_id, reason in calibration.items():
+            out[f"calibration:{sensor_id}"] = (True, 0, "warning", f"{sensor_id}: {reason}")
         return out
 
     def _alerts(
@@ -582,7 +630,7 @@ class GreenhouseRunner:
                     select(Alert.key).where(Alert.greenhouse_id == self.id, Alert.closed_at.is_(None))
                 )
             )
-        conditions = self._conditions(values, local)
+        conditions = self._conditions(values, local, self._calibration_debt(session, now))
         for key, (active, minutes, severity, message) in conditions.items():
             if not active:
                 self.breach_since.pop(key, None)

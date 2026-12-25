@@ -120,6 +120,29 @@ class Sensor(Base):
     enabled: Mapped[bool] = mapped_column(server_default=text("true"))
 
 
+class SensorCalibration(Base):
+    """Cada comparación de un sensor contra un patrón. Es el historial que hace defendible un dato.
+
+    No se borra ni se corrige: si una calibración estuvo mal hecha, se añade la siguiente. Por eso
+    no hay columna de «válida»: lo que hubo, hubo.
+    """
+
+    __tablename__ = "sensor_calibration"
+    __table_args__ = (
+        CheckConstraint("interval_days > 0", name="interval_days"),
+        Index("ix_sensor_calibration_sensor", "sensor_id", "ts"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    sensor_id: Mapped[str] = mapped_column(ForeignKey("sensor.id"))
+    ts: Mapped[datetime]
+    reference: Mapped[float]  # valor del patrón
+    measured: Mapped[float]  # lo que leyó el sensor
+    standard: Mapped[str]  # qué patrón se usó: sin esto no hay trazabilidad
+    operator: Mapped[str]  # quién la hizo
+    interval_days: Mapped[int] = mapped_column(server_default=text("90"))
+    note: Mapped[str | None]
+
+
 class SensorReading(Base):
     """Serie temporal (hypertable si TimescaleDB está disponible)."""
 

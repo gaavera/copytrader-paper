@@ -144,3 +144,24 @@ Se podría simular el intermediario y probar la pasarela contra un doble. No se 
 estos tests está justo en lo que un doble no reproduce (qué sobrevive a una reconexión, qué pasa
 cuando un cliente muere sin despedirse, cómo se comporta el retenido entre pruebas). Los tests
 levantan mosquitto en un puerto libre; si no está instalado, se saltan y lo dicen.
+
+## D-24 · Un punto de patrón no da una ganancia
+
+Con una sola comparación se puede corregir el cero y nada más. Muchos programas de laboratorio
+ajustan igualmente una recta por el origen y publican una ganancia que nadie ha medido. Aquí el tipo
+lo impide: `gain` vale 1, `single_point` es verdadero y la API publica `gain: null`, que se lee como
+«no hay dato» y no como «vale uno».
+
+## D-25 · Un instrumento vencido avisa, no descarta
+
+Sería más estricto invalidar las lecturas de un sensor cuya calibración ha vencido. No se hace: el
+instrumento sigue midiendo, y lo que se ha perdido no es el dato sino la posibilidad de defenderlo.
+El aviso dice cuántos días lleva y la cifra de error esperado permite decidir si ese dato sirve para
+lo que se quiere usar. Invalidar sería tirar información real por un trámite administrativo.
+
+## D-26 · En modo simulado no se avisa de calibraciones
+
+Un sensor simulado no deriva ni se ensucia. Avisar de que «nunca se ha calibrado» sería un aviso
+inventado sobre un instrumento que no existe, y el panel se llenaría de advertencias falsas el primer
+día. El aviso solo existe en modo `hardware`; el estado de calibración sí se publica siempre, con
+`applies: false`, para que se vea la diferencia en vez de ocultarla.

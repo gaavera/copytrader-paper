@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from biosphere.backend.engine import GreenhouseRunner, run_once
-from biosphere.core.actuators import ActuatorType, ControlMode
+from biosphere.core.actuators import ActuatorType, ControlMode, DeviceMode
 from biosphere.core.provenance import Provenance, Quality
 from biosphere.database.schema import (
     Actuator,
@@ -17,6 +17,7 @@ from biosphere.database.schema import (
     Greenhouse,
     ResourceUsage,
     Sensor,
+    SensorCalibration,
     SensorReading,
     WeatherObservation,
 )
@@ -253,3 +254,34 @@ def test_run_once_handles_every_greenhouse(engine: Engine, prepared: int) -> Non
         expected = set(session.scalars(select(Greenhouse.id)))
         stored = set(session.scalars(select(EngineState.greenhouse_id)))
     assert runners.keys() == expected == stored
+
+
+def test_an_uncalibrated_instrument_is_a_warning_only_when_there_is_hardware(
+    engine: Engine, prepared: int
+) -> None:
+    """En simulado no hay nada que calibrar; con equipo real, un sensor sin calibrar es un aviso."""
+    with Session(engine, expire_on_commit=False) as session, session.begin():
+        greenhouse = session.get_one(Greenhouse, prepared)
+        runner = GreenhouseRunner(session, greenhouse, START, history_days=0)
+        assert runner._calibration_debt(session, START) == {}  # modo simulado: ni un aviso
+
+        greenhouse.device_mode = DeviceMode.HARDWARE.value
+        physical = GreenhouseRunner(session, greenhouse, START, history_days=0)
+        debt = physical._calibration_debt(session, START)
+        assert debt, "con equipo real, lo que no se ha calibrado se dice"
+        assert all("nunca se ha calibrado" in reason for reason in debt.values())
+
+        sensor_id = next(iter(debt))
+        session.add(
+            SensorCalibration(
+                sensor_id=sensor_id, ts=START - timedelta(days=5), reference=20.0, measured=20.1,
+                standard="patrón de prueba", operator="tester", interval_days=90,
+            )
+        )  # fmt: skip
+        session.flush()
+        fresh = GreenhouseRunner(session, greenhouse, START, history_days=0)
+        assert sensor_id not in fresh._calibration_debt(session, START)
+        # Y una calibración vieja vuelve a vencer
+        old = GreenhouseRunner(session, greenhouse, START + timedelta(days=100), history_days=0)
+        assert "días sin calibrar" in old._calibration_debt(session, START + timedelta(days=100))[sensor_id]
+        greenhouse.device_mode = DeviceMode.SIMULATED.value

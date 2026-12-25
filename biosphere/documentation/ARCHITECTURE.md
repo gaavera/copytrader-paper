@@ -287,3 +287,23 @@ emergencia de verdad es un cable, no un mensaje, y por eso el modo hardware exig
 
 **Todavía no se usa en la aplicación:** el motor crea una pasarela simulada. Elegir la pasarela por
 configuración, con su autorización, es la subfase 5.4.
+
+### Historial de calibración
+
+La tabla `sensor_calibration` guarda cada comparación contra un patrón: fecha, valor del patrón, lo
+que leyó el sensor, **qué patrón se usó**, quién la hizo y con qué intervalo. No se borra ni se
+corrige: si una calibración estuvo mal hecha, se añade la siguiente. Por eso no hay columna de
+«válida»; lo que hubo, hubo.
+
+| Endpoint | Quién | Qué da |
+|---|---|---|
+| `GET /api/v1/sensors/{id}/calibrations` | cualquier usuario | El historial completo, el más reciente primero |
+| `POST /api/v1/sensors/{id}/calibrations` | operador | Añade una comparación; queda registrada con su nombre en la actividad |
+| `GET /api/v1/greenhouses/{gid}/calibration` | cualquier usuario | Estado de todos los sensores: última, días transcurridos, vencimiento, corrección, deriva y error esperado |
+
+Los puntos del mismo día cuentan como **una sola** calibración, porque eso es lo que son: una sesión
+con varios patrones. El estado publica `gain: null` cuando solo hubo un patrón, y `applies: false`
+cuando el invernadero está en modo simulado.
+
+**Todavía no se usa en el frontend:** la pantalla de dispositivos no muestra el estado de calibración
+ni permite registrar una. Queda declarado como pendiente.

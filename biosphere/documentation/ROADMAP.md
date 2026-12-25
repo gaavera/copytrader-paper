@@ -78,8 +78,8 @@ puede verificar.
 |---|---|---|
 | 5.1 | Encaminar el motor por la pasarela, también en modo simulado | **hecha** |
 | 5.2 | Adaptador MQTT, probado contra un intermediario real | **hecha** |
-| 5.3 | Calibración y mantenimiento de instrumentos | **siguiente** |
-| 5.4 | ESP32 y Raspberry Pi; paso a modo hardware con parada física | pendiente |
+| 5.3 | Calibración y mantenimiento de instrumentos | **hecha** |
+| 5.4 | ESP32 y Raspberry Pi; paso a modo hardware con parada física | **siguiente** |
 
 
 Contrato de pasarela de dispositivo, MQTT, ESP32 y Raspberry Pi, calibración, cadena de señal,

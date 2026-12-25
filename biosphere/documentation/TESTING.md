@@ -16,6 +16,7 @@ son propiedades que deben cumplirse por física, por matemáticas o por segurida
 | Extremo a extremo del motor | Histórico, reanudación con hueco, órdenes, modos | `tests/test_engine.py` |
 | API | Permisos por rol, separación medida/predicción, códigos de error | `tests/test_api.py` |
 | Pasarela de dispositivo | Caducidad, enlace, confirmación, tiempo mínimo, parada, modo hardware bloqueado | `tests/test_gateway.py` |
+| Calibración | Un punto no da ganancia, deriva solo con dos, vencimiento y error esperado | `tests/test_calibration.py` |
 | Enlace MQTT real | Órdenes sin retener, estado retenido, testamento del equipo, basura descartada | `tests/test_mqtt.py` |
 | Gemelo y asimilación | Descriptor validado, mejora medida frente a simular a ciegas, bandas calibradas | `tests/test_twin.py`, `tests/test_assimilation.py`, `tests/test_forecast.py` |
 | Arquitectura | Reglas de importación entre módulos y citas existentes en la bibliografía | `tests/test_architecture.py` |

@@ -329,3 +329,40 @@ Con el modelo acertado existe un valor del ruido de proceso que **acierta la cob
 **Un detalle numérico con consecuencias.** El ruido de proceso se declara como tasa por hora y crece con la raíz del tiempo, como un paseo aleatorio. Sin eso, avanzar una hora de golpe o en seis tandas de diez minutos daría incertidumbres distintas, y el resultado dependería de un detalle de implementación en vez de del sistema.
 
 La predicción no modifica el gemelo: es una pregunta sobre el futuro, no un avance. Sale marcada como `Provenance.PREDICTED`, que no es ni una medida ni el estado estimado.
+
+## 19. Calibración de instrumentos
+
+En [`iot/calibration.py`](../iot/biosphere/iot/calibration.py). Calibrar es comparar lo que el sensor
+lee con un **patrón** de valor conocido. De esa comparación sale una corrección, y de la serie de
+correcciones, la deriva.
+
+Modelo de corrección, el de siempre, una recta:
+
+$$ \text{lectura} = g \cdot \text{patrón} + b $$
+
+y el valor corregido es $(\text{lectura} - b)/g$. El ajuste es por mínimos cuadrados.
+
+| Patrones disponibles | Qué se puede afirmar |
+|---|---|
+| Uno | Solo el cero: $b$ = lectura − patrón, con $g = 1$ |
+| El mismo repetido | Lo mismo, más la repetibilidad (desviación entre repeticiones) |
+| Dos o más distintos | Cero y ganancia, con el residuo de lo que la recta no explica |
+
+**La regla que más se incumple en la práctica es la primera.** Con un único punto no se puede
+afirmar una ganancia: sería deducir una recta de un punto. El tipo lo impide (`gain` vale 1 y
+`single_point` es verdadero), y la API publica `gain: null` en vez de un 1,0 que parecería medido.
+
+Fuera del intervalo de patrones usados, corregir es **extrapolar**: `Fit.covers(valor)` dice si el
+valor cae dentro, y la decisión de extrapolar se toma sabiéndolo.
+
+**Deriva.** Con una sola calibración no hay deriva que medir, y devolver cero sería afirmar que el
+instrumento no deriva: se devuelve `None`. Con dos o más, es el ritmo medio de desplazamiento del
+cero, en unidades por día. De ahí sale la única cifra que de verdad se usa al discutir un dato
+antiguo: el **error de cero que cabe esperar hoy**, deriva por días transcurridos desde la última
+calibración.
+
+**Lo que la calibración no hace.** Un instrumento vencido sigue midiendo y su lectura se sigue
+usando: lo que se pierde no es el dato, es la posibilidad de defenderlo. Por eso es un aviso y no un
+descarte. Y en modo simulado no hay nada que calibrar: un sensor virtual no deriva ni se ensucia, así
+que no se avisa de lo que no existe. Calibrar un modelo contra datos es otra cosa, y no se llama
+calibración de instrumento.

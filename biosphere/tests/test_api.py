@@ -1,6 +1,6 @@
 """API: sesión, permisos, órdenes y coherencia de lo que se publica."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from biosphere.backend.app import create_app
@@ -287,3 +287,95 @@ def test_logout_closes_the_session(client: TestClient) -> None:
     _login(client, "viewer")
     assert client.post("/api/v1/auth/logout").status_code == 204
     assert client.get("/api/v1/auth/me").status_code == 401
+
+
+def test_a_sensor_without_calibrations_is_declared_overdue(client: TestClient, prepared: int) -> None:
+    """Nunca calibrado no es «al día»: es vencido, y la aplicación lo dice."""
+    _login(client, "viewer")
+    rows = client.get(f"/api/v1/greenhouses/{prepared}/calibration").json()
+    assert rows, "todos los sensores instalados aparecen, incluidos los que no se han calibrado nunca"
+    for row in rows:
+        assert row["applies"] is False  # el invernadero es simulado: no hay instrumento que calibrar
+        assert row["overdue"] is True
+        assert row["calibrations"] == 0
+        assert row["last"] is None and row["offset"] is None and row["drift_per_day"] is None
+
+
+def test_a_calibration_needs_an_operator_and_leaves_rastro(client: TestClient, prepared: int) -> None:
+    sensor = client.get(f"/api/v1/greenhouses/{prepared}/snapshot").json()["sensors"][0]["id"]
+    body = {
+        "ts": (NOW - timedelta(days=10)).isoformat(),
+        "reference": 20.0,
+        "measured": 20.4,
+        "standard": "patrón de prueba",
+        "interval_days": 90,
+    }
+    _login(client, "viewer")
+    assert client.post(f"/api/v1/sensors/{sensor}/calibrations", json=body).status_code == 403
+    _login(client, "operator")
+    created = client.post(f"/api/v1/sensors/{sensor}/calibrations", json=body)
+    assert created.status_code == 201
+    assert created.json()["operator"] == "operator"  # quién la hizo queda escrito
+    assert created.json()["standard"] == "patrón de prueba"
+    activity = client.get(f"/api/v1/greenhouses/{prepared}/activity").json()
+    assert any("Calibración de" in a["title"] and sensor in a["title"] for a in activity)
+
+
+def test_the_calibration_status_reports_the_zero_and_not_a_gain(client: TestClient, prepared: int) -> None:
+    """Con un solo patrón se publica la corrección del cero y la ganancia se deja en nulo."""
+    _login(client, "operator")
+    sensor = client.get(f"/api/v1/greenhouses/{prepared}/snapshot").json()["sensors"][0]["id"]
+    rows = client.get(f"/api/v1/greenhouses/{prepared}/calibration").json()
+    row = next(r for r in rows if r["sensor_id"] == sensor)
+    assert row["calibrations"] == 1
+    assert row["offset"] == pytest.approx(0.4)
+    assert row["gain"] is None  # un punto no da ganancia, y aquí no se inventa
+    assert row["overdue"] is False
+    assert row["due_in_days"] == pytest.approx(80, abs=0.1)
+    assert row["drift_per_day"] is None  # hace falta una segunda calibración
+
+
+def test_two_calibrations_give_a_drift_and_an_expected_error(client: TestClient, prepared: int) -> None:
+    _login(client, "operator")
+    sensor = client.get(f"/api/v1/greenhouses/{prepared}/snapshot").json()["sensors"][1]["id"]
+    for days, measured in ((70, 20.0), (10, 20.6)):
+        answer = client.post(
+            f"/api/v1/sensors/{sensor}/calibrations",
+            json={
+                "ts": (NOW - timedelta(days=days)).isoformat(),
+                "reference": 20.0,
+                "measured": measured,
+                "standard": "patrón de prueba",
+            },
+        )
+        assert answer.status_code == 201
+    row = next(
+        r
+        for r in client.get(f"/api/v1/greenhouses/{prepared}/calibration").json()
+        if r["sensor_id"] == sensor
+    )
+    assert row["calibrations"] == 2
+    assert row["drift_per_day"] == pytest.approx(0.6 / 60, abs=1e-4)
+    assert row["expected_error"] == pytest.approx(0.1, abs=0.01)  # 10 días a 0,01/día
+    assert len(client.get(f"/api/v1/sensors/{sensor}/calibrations").json()) == 2
+
+
+def test_an_impossible_calibration_is_refused(client: TestClient, prepared: int) -> None:
+    _login(client, "operator")
+    sensor = client.get(f"/api/v1/greenhouses/{prepared}/snapshot").json()["sensors"][0]["id"]
+    future = {
+        "ts": (NOW + timedelta(days=1)).isoformat(),
+        "reference": 20.0,
+        "measured": 20.0,
+        "standard": "patrón",
+    }
+    assert client.post(f"/api/v1/sensors/{sensor}/calibrations", json=future).status_code == 422
+    sin_patron = {**future, "ts": NOW.isoformat(), "standard": ""}
+    assert client.post(f"/api/v1/sensors/{sensor}/calibrations", json=sin_patron).status_code == 422
+    assert (
+        client.post(
+            "/api/v1/sensors/NO-EXISTE/calibrations", json={**future, "ts": NOW.isoformat()}
+        ).status_code
+        == 404
+    )
+    assert client.get("/api/v1/sensors/NO-EXISTE/calibrations").status_code == 404
