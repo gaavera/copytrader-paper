@@ -12,6 +12,7 @@ sin construir y así se declara en la propia aplicación.
 | Área | Qué hay | Cómo se comprueba |
 |---|---|---|
 | Motor numérico (`models/dynamics.py`) | RK4 genérico con paso acotado, dominio de estados con unidades, registro de sistemas | `tests/test_dynamics.py`: regresión cifra a cifra, orden 4 verificado, fichas incompletas rechazadas |
+| Instrumentos (`models/instruments.py`) | Sensores y actuadores virtuales con sus defectos declarados | `tests/test_instruments.py`: cada efecto por separado, con semilla fija |
 | Aguas residuales (`models/wastewater.py`) | Fangos activos con decantador, nitrificación y edad del fango | `tests/test_wastewater.py`: balances, lavado selectivo, estabilidad |
 | Hidráulica (`models/hydraulics.py`) | Depósito con rebose, bomba con su curva, válvula Kv, tubería y punto de trabajo | `tests/test_hydraulics.py`: Hagen-Poiseuille, semejanza, Blasius |
 | Biorreactor (`models/bioreactor.py`) | Discontinuo, semicontinuo y continuo con oxígeno disuelto | `tests/test_bioreactor.py`: quimiostato analítico, lavado, balances |
@@ -29,7 +30,7 @@ sin construir y así se declara en la propia aplicación.
 | Interfaz (`frontend/`) | Diez secciones conectadas a la API real | Verificada a mano con capturas en escritorio, tableta y móvil |
 | Infraestructura | `docker compose up` con db, migraciones, api, motor y web | Probado de extremo a extremo |
 
-**Cifras actuales:** 188 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
+**Cifras actuales:** 212 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
 diseño con balances cerrados a error de redondeo.
 
 ## 2. Qué parece existir pero no es lo que aparenta
@@ -69,7 +70,7 @@ estorben, no errores.
 |---|---|
 | 1. Arquitectura e infraestructura | **Completa** |
 | 2. Motor científico y matemático | **Parcial**: integrador genérico, balances y transferencia de calor y masa del invernadero hechos; cinética y transferencia de oxígeno y métodos numéricos hechos; falta el paquete de experimentos |
-| 3. Simulación de sistemas biológicos | **Parcial**: invernadero, biorreactor, hidráulica y aguas hechos; faltan sensores y actuadores virtuales (3.5) |
+| 3. Simulación de sistemas biológicos | **Completa**: invernadero, biorreactor, hidráulica, aguas e instrumentos virtuales |
 | 4. Gemelo digital universal | **Parcial**: gemelo del invernadero hecho; no es universal todavía |
 | 5. Bioinstrumentación y hardware | Pendiente, bloqueado a propósito |
 | 6. Laboratorio experimental | Pendiente |
@@ -85,10 +86,14 @@ estorben, no errores.
 
 ## 5. Siguiente tarea concreta
 
-**Subfase 3.5 — Sensores y actuadores virtuales.** Una capa genérica que convierta el estado de
-cualquier sistema en lecturas con ruido, deriva, retardo y resolución declarados, y las órdenes en
-accionamientos con límites. Es la pieza que separa «lo que pasa» de «lo que se mide», y la que hará
-falta en la fase 4 para asimilar datos y en la 5 para hablar con hardware real.
+**Fase 4 — Gemelo universal.** Con cuatro sistemas sobre el mismo motor y una capa de instrumentos
+que separa lo medido de lo verdadero, toca la pieza que los une: una descripción declarativa del
+sistema (qué estados, qué sensores, qué actuadores) y asimilación de datos, es decir, corregir el
+estado simulado con lecturas reales en lugar de dejarlo correr a ciegas.
+
+Primera subfase propuesta: **4.1, descriptor declarativo de un gemelo** (sistema + instrumentos +
+procedencia de cada señal), antes de cualquier filtro. Sin ese descriptor, la asimilación se
+escribiría a medida para el invernadero y habría que repetirla para cada sistema.
 
 ## 6. Registro de avance
 
@@ -103,3 +108,4 @@ falta en la fase 4 para asimilar datos y en la 5 para hablar con hardware real.
 | 2026-12 | 3.2 biorreactor | Segundo sistema del motor: tres modos, oxígeno y estado estacionario analítico verificado; 157 tests |
 | 2026-12 | 3.3 hidráulica | Depósitos, bombas, válvulas, tuberías y punto de trabajo; laminar verificado contra Hagen-Poiseuille; 173 tests |
 | 2026-12 | 3.4 aguas | Fangos activos con nitrificación y edad del fango; balances de DQO y nitrógeno cerrados; 188 tests |
+| 2026-12 | 3.5 instrumentos | Sensores con ruido, deriva, retardo, resolución, saturación y avería; actuadores con banda muerta y límite de velocidad; **fase 3 cerrada**; 212 tests |

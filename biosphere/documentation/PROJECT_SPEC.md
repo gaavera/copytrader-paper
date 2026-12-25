@@ -22,6 +22,9 @@ Estas reglas están implementadas, no solo escritas, y hay tests que las hacen c
 
 1. **Una predicción nunca se guarda ni se muestra como una medida.** `Reading` y `Estimate` son
    tipos distintos, viven en tablas distintas y se dibujan distinto (continua frente a discontinua).
+   Desde la subfase 3.5, además, toda lectura generada por un sensor virtual lleva
+   `origin="simulated"` en el tipo, y el hardware de la fase 5 producirá `origin="measured"`: la
+   distinción deja de depender de recordarla.
 2. **Ninguna orden llega a un equipo sin validación.** Toda orden, también la manual, pasa por el
    supervisor de seguridad con sus interbloqueos. La API no acciona: encola.
 3. **El modo `hardware` está bloqueado.** La aplicación se niega a arrancar con él hasta que existan

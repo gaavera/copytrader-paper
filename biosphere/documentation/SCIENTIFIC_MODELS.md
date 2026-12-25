@@ -235,3 +235,24 @@ El decantador devuelve la biomasa al reactor, así que dentro hay mucha más de 
 **Dos cosas que el modelo obliga a entender.** La biomasa que muere vuelve al agua como DQO soluble y amonio (lisis): sin ese término, el carbono y el nitrógeno del fango muerto **desaparecerían del balance**, y los tests lo detectan. Y la aireación tiene un umbral neto: con $k_La$ de 1,5 h⁻¹ se elimina el 94 % de la materia orgánica pero solo se nitrifica el 20 %; a partir de 2,5 h⁻¹ el tratamiento es completo y la demanda ya no sube.
 
 **Qué no incluye:** desnitrificación, fósforo, hidrólisis de la fracción particulada, fracción inerte del fango, manto del decantador, alcalinidad y efecto de la temperatura. Es una simplificación docente de ASM1 (13 componentes, 8 procesos), no un sustituto suyo.
+
+## 15. Sensores y actuadores virtuales
+
+En [`instruments.py`](../models/biosphere/models/instruments.py). No modelan biología: modelan **la distancia entre lo que pasa y lo que se mide**, que es donde fallan los controles que funcionaban en simulación.
+
+| Efecto | Qué hace | Comprobación |
+|---|---|---|
+| Ruido | Gaussiano de desviación declarada | Media centrada en el valor real y σ reproducida al 5 % en 4000 lecturas |
+| Deriva | Por día, acumulativa; se borra al calibrar | 0,1 pH/día da exactamente +0,1 tras un día |
+| Resolución | Cuantiza la lectura al escalón | 20,2 °C se lee 20,0 con escalón de 0,5; incertidumbre = escalón/√12 |
+| Retardo | Cola del valor verdadero | Un escalón tarda en aparecer los segundos declarados |
+| Saturación | Recorta **y lo declara** | Fuera de escala, `SATURATED` y `usable = False` |
+| Avería | Lectura sin significado | `FAULT`, incertidumbre infinita |
+
+El orden importa: el retardo se aplica a la magnitud física, antes de añadir el ruido y la deriva, porque lo que llega tarde es la temperatura, no el error del termómetro.
+
+**Calidad de cada lectura**, en el orden en que la interpretaría un operador: buena, dudosa (fuera del intervalo calibrado, o con deriva que ya pesa más que el ruido), saturada y averiada. Solo las dos primeras son utilizables por un lazo de control.
+
+Los actuadores llevan recorrido, banda muerta, límite de velocidad y respuesta de primer orden; `command` registra la orden y `advance` mueve la posición, separación que impide el salto instantáneo que un modelo ingenuo permite. Con límite y constante de tiempo a la vez manda el más lento de los dos.
+
+**Toda lectura sale con `origin="simulated"`.** El contrato con hardware real de la fase 5 producirá `origin="measured"`, y el tipo obliga a declararlo: es la garantía estructural de que una simulación no puede pasar por una medición.
