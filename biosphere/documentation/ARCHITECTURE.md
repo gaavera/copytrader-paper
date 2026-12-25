@@ -260,13 +260,14 @@ llegó a mover nada, que es exactamente la clase de mentira que este proyecto no
 ### Enlace MQTT
 
 En [`iot/mqtt.py`](../iot/biosphere/iot/mqtt.py). No es un camino nuevo: es otra implementación del
-mismo contrato, así que el guardián comprueba lo mismo que antes. Tres temas por instalación y
+mismo contrato, así que el guardián comprueba lo mismo que antes. Cuatro temas por instalación y
 ninguno más:
 
 ```
 biosphere/<instalación>/actuador/<id>/orden     el programa manda aquí
 biosphere/<instalación>/actuador/<id>/estado    el equipo dice qué ha hecho (retenido)
 biosphere/<instalación>/estado                  el equipo dice si está vivo (retenido, con testamento)
+biosphere/<instalación>/supervisor              el lazo de control dice que sigue vivo (latido)
 ```
 
 | Decisión | Por qué |
@@ -275,6 +276,9 @@ biosphere/<instalación>/estado                  el equipo dice si está vivo (r
 | El estado **sí** se retiene | Un programa que arranca necesita saber en qué posición está cada equipo antes de tocar nada |
 | QoS 1, no 0 | Con 0 la orden «llega si llega». A cambio, una orden puede llegar dos veces: por eso lleva identificador y el equipo debe ser idempotente |
 | El equipo deja testamento (*last will*) | La muerte del enlace la anuncia el intermediario, no la adivina el programa por el silencio |
+| El latido lo manda el lazo de control, no un hilo aparte | Las órdenes solo salen cuando cambia un nivel: sin latido, la placa apagaría un equipo sano. Y un hilo aparte seguiría latiendo con el control colgado, que es lo que hay que detectar |
+| Ir a la posición segura no caduca | Pararse no es actuar con información vieja: la parada se obedece aunque llegue tarde o sin fecha |
+| Suscripción y «conectado» en **cada** conexión | El intermediario olvida la sesión, y el testamento deja «desconectado» retenido hasta que alguien lo desmiente |
 | Por omisión, modo `hardware` | Una pasarela de red no puede saber qué hay al otro lado, así que supone que hay equipo real. Declarar `simulated` es un acto consciente de quien monta un banco de pruebas |
 
 Lo que llega del equipo no se cree sin mirar: un mensaje que no es JSON, sin la clave esperada o con
@@ -286,7 +290,9 @@ el mensaje no llega: lo declara con un error en lugar de dar la parada por hecha
 emergencia de verdad es un cable, no un mensaje, y por eso el modo hardware exige una parada física.
 
 **Todavía no se usa en la aplicación:** el motor crea una pasarela simulada. Elegir la pasarela por
-configuración, con su autorización, es la subfase 5.4.
+configuración, con su autorización, está **pendiente**. Ese día el motor tendrá que llamar a
+`heartbeat()` en cada vuelta y comparar sus niveles con los que confirma el equipo, porque la placa
+puede haberse puesto segura por su cuenta.
 
 ### Historial de calibración
 

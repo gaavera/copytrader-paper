@@ -197,3 +197,15 @@ La aproximación normal que aparece en casi todos los manuales ($z_{1-\alpha/2}+
 queda corta justo donde se usa un invernadero experimental: con pocas unidades. Se resuelve con la t
 no central, que es la distribución real del contraste, y el resultado se comprobó contra valores de
 tabla conocidos (16 unidades por grupo, $1{,}0\sigma$; 64 unidades, $0{,}5\sigma$).
+
+## D-31 · Revisión de seguridad del enlace con el equipo
+
+La primera versión de 5.2 y 5.4 pasaba sus tests y tenía fallos que solo aparecieron al leer juntos
+los dos lados. La parada de emergencia salía sin fecha de caducidad y el agente la descartaba por
+incompleta: los tests de la pasarela usaban un equipo de mentira que obedecía todo, y ninguno
+probaba la parada contra el agente real. El cierre de una válvula por marcha continua dejaba sin
+perro guardián a los demás canales. Un `NaN` llegaba a la placa. Tras una caída del enlace nadie se
+resuscribía. Y no había latido, así que un nivel estable habría acabado en apagado.
+
+Regla que queda: **toda orden de seguridad se prueba con el supervisor y el agente reales a la vez**.
+Un doble que obedece siempre no puede demostrar que el equipo obedece.

@@ -4,11 +4,12 @@ No es un camino nuevo. Es otra implementación de `DeviceGateway`, así que todo
 comprueba se sigue comprobando igual. Lo que cambia es que al otro lado hay un equipo que puede
 estar apagado, en otra red o contestando tarde.
 
-**Temas.** Tres por instalación, y ninguno más:
+**Temas.** Cuatro por instalación, y ninguno más:
 
     biosphere/<instalación>/actuador/<id>/orden     el programa manda aquí
     biosphere/<instalación>/actuador/<id>/estado    el equipo dice qué ha hecho (retenido)
     biosphere/<instalación>/estado                  el equipo dice si está vivo (retenido, con testamento)
+    biosphere/<instalación>/supervisor              el programa dice que sigue vivo (latido)
 
 **Tres decisiones que no son de estilo.**
 
@@ -78,6 +79,14 @@ class Topics:
         return f"{ROOT}/{self.installation}/estado"
 
     @property
+    def heartbeat(self) -> str:
+        return f"{ROOT}/{self.installation}/supervisor"
+
+    @property
+    def all_commands(self) -> str:
+        return f"{ROOT}/{self.installation}/actuador/+/orden"
+
+    @property
     def all_states(self) -> str:
         return f"{ROOT}/{self.installation}/actuador/+/estado"
 
@@ -107,6 +116,7 @@ class MqttGateway:
         self.host, self.port, self.keepalive = host, port, keepalive
         self._client = mqtt.Client(CallbackAPIVersion.VERSION2, client_id=client_id)
         self._client.on_message = self._on_message
+        self._client.on_connect = self._on_connect
         self._lock = threading.Lock()
         self._levels: dict[str, float] = {}
         self._kinds: dict[str, ActuatorType] = {}
@@ -123,7 +133,6 @@ class MqttGateway:
             self._client.connect(self.host, self.port, self.keepalive)
         except OSError as error:
             raise LinkError(f"Sin intermediario MQTT en {self.host}:{self.port}: {error}") from error
-        self._client.subscribe([(self.topics.all_states, COMMAND_QOS), (self.topics.availability, 1)])
         self._client.loop_start()
         self._since = datetime.now(UTC)
         deadline = datetime.now(UTC).timestamp() + timeout
@@ -132,6 +141,18 @@ class MqttGateway:
         if not self._client.is_connected():
             self._client.loop_stop()
             raise LinkError(f"El intermediario {self.host}:{self.port} no completó la conexión")
+
+    def _on_connect(self, client: mqtt.Client, *_: Any) -> None:
+        """Se suscribe en cada conexión, no solo en la primera: el intermediario olvida las sesiones."""
+        client.subscribe([(self.topics.all_states, COMMAND_QOS), (self.topics.availability, 1)])
+
+    def heartbeat(self) -> None:
+        """Dice al equipo que el control sigue vivo.
+
+        Lo llama el **lazo de control** en cada vuelta, nunca un hilo aparte: un hilo seguiría
+        latiendo con el control colgado, que es justo el caso que el perro guardián debe detectar.
+        """
+        self._client.publish(self.topics.heartbeat, b"", qos=0, retain=False)
 
     def close(self) -> None:
         self._client.loop_stop()
@@ -180,6 +201,11 @@ class MqttGateway:
     def apply(self, order: AuthorisedCommand) -> Acknowledgement:
         """Publica la orden. Aceptada no es ejecutada: eso lo dirá el equipo en su tema de estado."""
         actuator_id = order.command.actuator_id
+        if not self._client.is_connected():
+            # Publicar sin enlace dejaría la orden en cola y saldría al reconectar, ya vieja.
+            return Acknowledgement(
+                actuator_id, False, order.level, order.authorised_at, False, "sin enlace con el intermediario"
+            )
         with self._lock:
             self._kinds[actuator_id] = order.command.actuator
         payload = json.dumps(
@@ -201,19 +227,27 @@ class MqttGateway:
             return dict(self._levels)
 
     def halt(self, reason: str, now: datetime) -> None:
-        """Publica la posición segura de todo lo conocido. Si no hay enlace, lo dice."""
+        """Publica la posición segura de todo lo conocido. Si no hay enlace, lo dice.
+
+        «Conocido» incluye los equipos cuyo estado retenido se ha leído, aunque este proceso no les
+        haya mandado nunca nada: un supervisor recién reiniciado también tiene que poder parar.
+        """
         self.halted = reason
         with self._lock:
-            kinds = dict(self._kinds)
+            safe = dict.fromkeys(self._levels, 0.0)
+            safe |= {actuator_id: SAFE_LEVEL[kind] for actuator_id, kind in self._kinds.items()}
         if not self._client.is_connected():
             raise LinkError(
                 f"Parada solicitada sin enlace ({reason}): los equipos no la han recibido. "
                 "La parada de emergencia física es la que garantiza el corte."
             )
-        for actuator_id, kind in kinds.items():
+        for actuator_id, level in safe.items():
             self._client.publish(
                 self.topics.command(actuator_id),
-                json.dumps({"level": SAFE_LEVEL[kind], "order": f"halt@{now.isoformat()}", "reason": reason}),
+                json.dumps({"level": level, "order": f"halt@{now.isoformat()}", "reason": reason}),
                 qos=COMMAND_QOS,
                 retain=False,
             )
+
+    def resume(self) -> None:
+        self.halted = ""

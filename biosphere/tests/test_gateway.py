@@ -127,7 +127,9 @@ def test_the_emergency_stop_works_with_the_link_down_and_only_a_person_releases_
         keeper.send(order(), NOW + timedelta(minutes=1))
     with pytest.raises(ValueError, match="identificar"):
         keeper.release("")
-    keeper.release("mikel")
+    keeper.release("administradora")
+    with pytest.raises(CommandRefused, match="Sin enlace"):  # rearmar no arregla el enlace
+        keeper.send(order(at=NOW + timedelta(minutes=1)), NOW + timedelta(minutes=1))
     gateway.reconnect(NOW)
     assert keeper.send(order(at=NOW + timedelta(minutes=1)), NOW + timedelta(minutes=1)).accepted
     with pytest.raises(ValueError, match="motivo"):

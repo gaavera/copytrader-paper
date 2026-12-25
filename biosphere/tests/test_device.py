@@ -8,6 +8,7 @@ sola. Lo que no se prueba aquí es el firmware de C++, y así está declarado en
 import shutil
 import socket
 import subprocess
+import threading
 import time
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
@@ -20,6 +21,7 @@ from biosphere.core.ports import Command, CommandOrigin
 from biosphere.iot.device import Channel, DeviceAgent
 from biosphere.iot.gateway import DeviceState, GatewayGuard
 from biosphere.iot.mqtt import MqttGateway
+from paho.mqtt import client as mqtt
 
 pytestmark = pytest.mark.mqtt
 #: Cada test en su propia instalación: así ningún tema retenido pasa de una prueba a la siguiente.
@@ -231,3 +233,98 @@ def test_a_board_declares_impossible_limits_as_errors(board: FakeBoard, installa
         Channel("EV-01", ActuatorType.IRRIGATION, max_run_seconds=0)
     with pytest.raises(ValueError, match="sin canales"):
         DeviceAgent(board, installation, {})
+
+
+def _raw(agent: DeviceAgent, actuator_id: str, payload: bytes) -> None:
+    message = mqtt.MQTTMessage(topic=agent.topics.command(actuator_id).encode())
+    message.payload = payload
+    agent._on_message(agent._client, None, message)
+
+
+def test_the_emergency_stop_reaches_equipment_this_process_never_commanded(
+    supervisor: MqttGateway, agent: DeviceAgent, board: FakeBoard, broker: int, installation: str
+) -> None:
+    """Un supervisor recién reiniciado también tiene que poder parar, y luego rearmar."""
+    guard(supervisor).send(order(0.5, "VT-01", ActuatorType.FAN), datetime.now(UTC))
+    assert wait_until(lambda: board.last == ("VT-01", 0.5))
+    fresh = MqttGateway("127.0.0.1", broker, installation, mode=DeviceMode.SIMULATED, client_id="nuevo")
+    fresh.connect()
+    assert wait_until(lambda: fresh.levels().get("VT-01") == 0.5)
+    keeper = guard(fresh)
+    keeper.emergency_stop("prueba", datetime.now(UTC))
+    assert wait_until(lambda: board.last == ("VT-01", 0.0))
+    keeper.release("administradora")
+    keeper.send(order(0.3, "VT-01", ActuatorType.FAN), datetime.now(UTC))
+    assert wait_until(lambda: board.last == ("VT-01", 0.3))
+    fresh.close()
+
+
+def test_a_heartbeat_keeps_a_steady_level_alive(
+    supervisor: MqttGateway, agent: DeviceAgent, board: FakeBoard
+) -> None:
+    """Sin cambios de nivel no hay órdenes: sin latido, la placa apagaría un equipo sano."""
+    guard(supervisor).send(order(0.5, "VT-01", ActuatorType.FAN), datetime.now(UTC))
+    assert wait_until(lambda: board.last == ("VT-01", 0.5))
+    before = agent.last_contact
+    assert before is not None
+    supervisor.heartbeat()
+    assert wait_until(lambda: agent.last_contact is not None and agent.last_contact > before)
+    assert agent.channels["VT-01"].level == 0.5
+
+
+def test_a_closed_valve_does_not_switch_the_watchdog_off(board: FakeBoard) -> None:
+    """Que un interbloqueo actúe en un canal no puede dejar sin vigilancia a los demás."""
+    agent = DeviceAgent(board, "sin-red", channels(), watchdog_seconds=5.0)
+    start = datetime.now(UTC)
+    agent.last_contact = start
+    agent.apply(agent.channels["EV-01"], 1.0, start)
+    agent.apply(agent.channels["VT-01"], 0.5, start)
+    assert "seguidos" in agent.tick(start + timedelta(seconds=2))
+    assert agent.channels["VT-01"].level == 0.5
+    assert "sin señal" in agent.tick(start + timedelta(seconds=60))
+    assert agent.channels["VT-01"].level == 0.0
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        b'{"level": NaN, "expires_at": "2999-01-01T00:00:00+00:00"}',
+        b'{"level": 0.4, "expires_at": "2999-01-01T00:00:00"}',
+        b'{"level": 0.4}',
+        b"[1]",
+        b"\xff",
+    ],
+)
+def test_garbage_never_reaches_the_board(board: FakeBoard, payload: bytes) -> None:
+    agent = DeviceAgent(board, "sin-red", channels())
+    _raw(agent, "VT-01", payload)
+    assert board.writes == []
+    assert agent.channels["VT-01"].refusals == 1
+
+
+def test_after_losing_the_link_both_sides_recover(
+    supervisor: MqttGateway, agent: DeviceAgent, board: FakeBoard
+) -> None:
+    """El testamento dejó «desconectado» retenido: al volver hay que desmentirlo y resuscribirse."""
+    for client in (agent._client, supervisor._client):
+        sock = client.socket()
+        assert sock is not None
+        sock.shutdown(socket.SHUT_RDWR)
+    assert wait_until(lambda: supervisor.status(datetime.now(UTC)).state is not DeviceState.READY)
+    assert wait_until(lambda: supervisor.status(datetime.now(UTC)).state is DeviceState.READY, timeout=15)
+    guard(supervisor).send(order(0.4, "VT-01", ActuatorType.FAN), datetime.now(UTC))
+    assert wait_until(lambda: board.last == ("VT-01", 0.4))
+
+
+def test_the_board_loop_watches_and_leaves_everything_safe(
+    supervisor: MqttGateway, agent: DeviceAgent, board: FakeBoard
+) -> None:
+    guard(supervisor).send(order(1.0, "EV-01", ActuatorType.IRRIGATION), datetime.now(UTC))
+    assert wait_until(lambda: board.last == ("EV-01", 1.0))
+    stop = threading.Event()
+    loop = threading.Thread(target=agent.run, args=(stop,), kwargs={"period_seconds": 0.05})
+    loop.start()
+    assert wait_until(lambda: board.last == ("EV-01", 0.0))  # nadie se lo ha mandado
+    stop.set()
+    loop.join(timeout=5)
+    assert not loop.is_alive()

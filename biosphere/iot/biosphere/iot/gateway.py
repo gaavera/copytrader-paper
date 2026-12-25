@@ -139,6 +139,10 @@ class DeviceGateway(Protocol):
         """Lleva todo a su posición segura. Debe poder ejecutarse siempre."""
         ...
 
+    def resume(self) -> None:
+        """Levanta la parada. No mueve nada: los equipos siguen en su posición segura."""
+        ...
+
 
 class GatewayGuard:
     """Guardián de una pasarela: decide qué órdenes pueden salir hacia el equipo."""
@@ -238,5 +242,6 @@ class GatewayGuard:
         """Rearme manual. Lo hace una persona, nunca un lazo de control."""
         if not administrator:
             raise ValueError("El rearme exige identificar a quien lo hace")
+        self.gateway.resume()
         self._stopped = ""
         self._applied.clear()

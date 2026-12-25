@@ -281,6 +281,16 @@ def test_an_uncalibrated_instrument_is_a_warning_only_when_there_is_hardware(
         session.flush()
         fresh = GreenhouseRunner(session, greenhouse, START, history_days=0)
         assert sensor_id not in fresh._calibration_debt(session, START)
+        # Manda el intervalo de la última calibración, no el más corto que haya habido
+        session.add(
+            SensorCalibration(
+                sensor_id=sensor_id, ts=START - timedelta(days=200), reference=20.0, measured=20.0,
+                standard="patrón de prueba", operator="tester", interval_days=2,
+            )
+        )  # fmt: skip
+        session.flush()
+        again = GreenhouseRunner(session, greenhouse, START, history_days=0)
+        assert sensor_id not in again._calibration_debt(session, START)
         # Y una calibración vieja vuelve a vencer
         old = GreenhouseRunner(session, greenhouse, START + timedelta(days=100), history_days=0)
         assert "días sin calibrar" in old._calibration_debt(session, START + timedelta(days=100))[sensor_id]

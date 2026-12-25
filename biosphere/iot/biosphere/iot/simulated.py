@@ -51,7 +51,8 @@ class SimulatedGateway:
         self.halted: str = ""
 
     def status(self, now: datetime) -> GatewayStatus:
-        return GatewayStatus(self._state, DeviceMode.SIMULATED, self._since, "", self._confirms)
+        state = DeviceState.STOPPED if self.halted else self._state
+        return GatewayStatus(state, DeviceMode.SIMULATED, self._since, "", self._confirms)
 
     def disconnect(self, now: datetime, state: DeviceState = DeviceState.DISCONNECTED) -> None:
         """Corta el enlace, que es lo que hay que poder provocar para probar que se detecta."""
@@ -93,4 +94,8 @@ class SimulatedGateway:
         self.halted = reason
         self._sent.clear()
         self._levels = {actuator_id: SAFE_LEVEL[self._kinds[actuator_id]] for actuator_id in self._levels}
-        self._state, self._since = DeviceState.STOPPED, now
+        self._since = now
+
+    def resume(self) -> None:
+        """Levanta la parada; si el enlace estaba caído, sigue caído."""
+        self.halted = ""

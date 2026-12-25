@@ -16,11 +16,16 @@ servidor protegen del error de cálculo; los de aquí protegen de que el servido
 | Tiempo máximo de marcha continua | Que un fallo del supervisor deje una válvula abierta indefinidamente |
 | Perro guardián del enlace | Que el equipo siga como estaba cuando ya no hay nadie al otro lado |
 
+**Ir a la posición segura no caduca.** Una orden de parada se obedece aunque llegue tarde o sin fecha:
+la caducidad protege de actuar con información vieja, y pararse no es actuar.
+
 Los dos últimos son los que de verdad importan: son los únicos que siguen funcionando cuando el
 servidor ha dejado de existir. Por eso el agente **no** necesita que nadie le mande pararse.
 """
 
 import json
+import math
+import threading
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -81,7 +86,11 @@ class DeviceAgent:
     topics: Topics = field(init=False)
     last_contact: datetime | None = field(default=None, init=False)
     tripped: str = field(default="", init=False)  # por qué se puso solo en posición segura
+    link_lost: bool = field(default=False, init=False)  # el perro guardián ya ha actuado
     _client: mqtt.Client = field(init=False)
+    #: Los mensajes llegan en el hilo de MQTT y `tick` corre en el principal: sin cerrojo, una orden
+    #: podría encender un equipo mientras el perro guardián lo está apagando.
+    _lock: threading.RLock = field(default_factory=threading.RLock, init=False, repr=False)
 
     def __post_init__(self) -> None:
         if not self.channels:
@@ -89,20 +98,35 @@ class DeviceAgent:
         self.topics = Topics(self.installation)
         self._client = mqtt.Client(CallbackAPIVersion.VERSION2, client_id=f"equipo-{self.installation}")
         self._client.on_message = self._on_message
+        self._client.on_connect = self._on_connect
         # El testamento: si la placa se va sin despedirse, el intermediario avisa por ella.
         self._client.will_set(self.topics.availability, OFFLINE, qos=1, retain=True)
 
     # --- enlace ------------------------------------------------------------------------
 
     def connect(self, host: str, port: int, *, keepalive: int = 20) -> None:
+        self.last_contact = datetime.now(UTC)  # el plazo del perro guardián empieza a contar aquí
         self._client.connect(host, port, keepalive)
-        self._client.subscribe(f"biosphere/{self.installation}/actuador/+/orden", COMMAND_QOS)
         self._client.loop_start()
-        now = datetime.now(UTC)
-        self.last_contact = now
-        for channel in self.channels.values():
-            self._publish_state(channel, now)
-        self._client.publish(self.topics.availability, ONLINE, qos=1, retain=True)
+
+    def _on_connect(self, client: mqtt.Client, *_: Any) -> None:
+        """En **cada** conexión: el testamento dejó «desconectado» retenido y hay que desmentirlo.
+
+        No toca `last_contact`: que haya vuelto el intermediario no significa que haya supervisor.
+        """
+        client.subscribe([(self.topics.all_commands, COMMAND_QOS), (self.topics.heartbeat, 0)])
+        with self._lock:
+            for channel in self.channels.values():
+                self._publish_state(channel, datetime.now(UTC))
+        client.publish(self.topics.availability, ONLINE, qos=1, retain=True)
+
+    def run(self, stop: threading.Event, *, period_seconds: float = 1.0) -> None:
+        """Bucle de la placa: vigila hasta que se pide parar, y se va dejando todo seguro."""
+        try:
+            while not stop.wait(period_seconds):
+                self.tick(datetime.now(UTC))
+        finally:
+            self.close()
 
     def close(self) -> None:
         """Se despide en condiciones: deja los equipos seguros y dice que se va."""
@@ -114,8 +138,14 @@ class DeviceAgent:
     # --- órdenes -----------------------------------------------------------------------
 
     def _on_message(self, _client: mqtt.Client, _data: Any, message: mqtt.MQTTMessage) -> None:
-        now = datetime.now(UTC)
-        self.last_contact = now  # cualquier mensaje del supervisor cuenta como señal de vida
+        with self._lock:
+            self._handle(message, datetime.now(UTC))
+
+    def _handle(self, message: mqtt.MQTTMessage, now: datetime) -> None:
+        self.last_contact = now  # órdenes y latidos: los dos temas los escribe solo el supervisor
+        self.link_lost = False
+        if message.topic == self.topics.heartbeat:
+            return
         actuator_id = message.topic.split("/")[-2]
         channel = self.channels.get(actuator_id)
         if channel is None:
@@ -123,11 +153,14 @@ class DeviceAgent:
         try:
             order = json.loads(message.payload)
             level = float(order["level"])
-            expires = datetime.fromisoformat(str(order["expires_at"]))
-        except (ValueError, TypeError, KeyError):
+            if not math.isfinite(level):
+                raise ValueError("nivel no finito")
+            stopping = level == channel.safe_level  # pararse no caduca ni necesita fecha
+            expired = not stopping and datetime.fromisoformat(order["expires_at"]) <= now
+        except (ValueError, TypeError, KeyError):  # TypeError: también una fecha sin zona horaria
             channel.refusals += 1
             return
-        if expires <= now:
+        if expired:
             # La orden se quedó por el camino. Obedecerla ahora sería actuar con información vieja.
             channel.refusals += 1
             self._publish_state(channel, now, note="orden caducada")
@@ -160,6 +193,11 @@ class DeviceAgent:
 
         Devuelve el motivo si ha tenido que intervenir, y una cadena vacía si todo está en orden.
         """
+        with self._lock:
+            return "; ".join(filter(None, (self._watch_running(now), self._watch_link(now))))
+
+    def _watch_running(self, now: datetime) -> str:
+        reasons = []
         for channel in self.channels.values():
             if channel.max_run_seconds is None or channel.running_since is None:
                 continue
@@ -170,27 +208,32 @@ class DeviceAgent:
                     f"{channel.max_run_seconds:.0f} s"
                 )
                 self.safe_state(reason, now, only=channel.actuator_id)
-                return reason
+                reasons.append(reason)
+        return "; ".join(reasons)
+
+    def _watch_link(self, now: datetime) -> str:
+        if self.link_lost:
+            return ""  # ya está todo seguro; solo una señal del supervisor lo rearma
         if self.last_contact is None:
-            if not self.tripped:
-                self.safe_state("nunca ha habido señal del supervisor", now)
-                return self.tripped
-            return ""
-        silent = (now - self.last_contact).total_seconds()
-        if silent > self.watchdog_seconds and not self.tripped:
+            reason = "nunca ha habido señal del supervisor"
+        else:
+            silent = (now - self.last_contact).total_seconds()
+            if silent <= self.watchdog_seconds:
+                return ""
             reason = f"sin señal del supervisor desde hace {silent:.0f} s"
-            self.safe_state(reason, now)
-            return reason
-        return ""
+        self.link_lost = True
+        self.safe_state(reason, now)
+        return reason
 
     def safe_state(self, reason: str, now: datetime, *, only: str | None = None) -> None:
         """Deja los equipos en su posición segura. Nadie tiene que mandarlo."""
-        self.tripped = reason
-        for channel in self.channels.values():
-            if only is not None and channel.actuator_id != only:
-                continue
-            self._drive(channel, channel.safe_level, now)
-            self._publish_state(channel, now, note=reason)
+        with self._lock:
+            self.tripped = reason
+            for channel in self.channels.values():
+                if only is not None and channel.actuator_id != only:
+                    continue
+                self._drive(channel, channel.safe_level, now)
+                self._publish_state(channel, now, note=reason)
 
     # --- lo que el equipo cuenta ---------------------------------------------------------
 

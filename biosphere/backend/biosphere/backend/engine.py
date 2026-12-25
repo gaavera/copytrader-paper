@@ -60,6 +60,7 @@ from biosphere.simulation.plant import VirtualGreenhouse, true_values
 from biosphere.simulation.scenarios import SALT_G_PER_EC_LITRE
 from biosphere.simulation.weather import PROVIDER, SyntheticWeather
 from sqlalchemy import Engine, create_engine, func, insert, select, text, update
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.dialects.postgresql import insert as upsert
 from sqlalchemy.orm import Session
 
@@ -564,16 +565,12 @@ class GreenhouseRunner:
         if checked is not None and (now - checked).total_seconds() < self.CALIBRATION_CHECK_HOURS * 3600:
             return self.calibration_debt
         latest = (
-            select(
-                SensorCalibration.sensor_id,
-                func.max(SensorCalibration.ts).label("ts"),
-                func.min(SensorCalibration.interval_days).label("interval_days"),
-            )
+            select(SensorCalibration)
+            .ext(distinct_on(SensorCalibration.sensor_id))
             .where(SensorCalibration.sensor_id.in_([s.id for s in self.sensors]))
-            .group_by(SensorCalibration.sensor_id)
-            .subquery()
+            .order_by(SensorCalibration.sensor_id, SensorCalibration.ts.desc())
         )
-        last = {row.sensor_id: (row.ts, row.interval_days) for row in session.execute(select(latest))}
+        last = {row.sensor_id: (row.ts, row.interval_days) for row in session.scalars(latest)}
         debt: dict[str, str] = {}
         for sensor in self.sensors:
             if sensor.id not in last:

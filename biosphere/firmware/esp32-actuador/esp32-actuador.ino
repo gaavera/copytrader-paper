@@ -4,6 +4,7 @@
 //
 //   biosphere/<instalacion>/actuador/<id>/orden     entra
 //   biosphere/<instalacion>/actuador/<id>/estado    sale, retenido
+//   biosphere/<instalacion>/supervisor              entra: latido del lazo de control
 //   biosphere/<instalacion>/estado                  disponibilidad, retenida, con testamento
 //
 // NO ESTA PROBADO CONTRA HARDWARE. No se ha compilado ni cargado en una placa: no hay placa. Lo que
@@ -83,26 +84,31 @@ static void safe_state(const char *reason) {
 
 static void on_message(char *topic, byte *payload, unsigned int length) {
   last_contact_ms = millis();  // cualquier mensaje del supervisor cuenta como señal de vida
-  StaticJsonDocument<256> order;
-  if (deserializeJson(order, payload, length) != DeserializationError::Ok) return;
+  tripped[0] = '\0';
+  StaticJsonDocument<512> order;
+  if (deserializeJson(order, payload, length) != DeserializationError::Ok) return;  // latido vacio
+  if (!order["level"].is<float>()) return;
+  float wanted = order["level"];
+  if (!isfinite(wanted)) return;
 
-  // Sin hora no se puede comprobar si la orden ha caducado, y una orden que no se puede comprobar
+  // Ir a la posicion segura no caduca: se obedece aunque llegue tarde o no haya hora.
+  // Para lo demas, sin hora no se puede comprobar si la orden ha caducado, y una orden que no se puede comprobar
   // no se obedece. Fallar hacia el lado seguro es no moverse.
-  time_t now = time(nullptr);
-  if (now < 1700000000) return;
-  struct tm expires = {};
-  const char *expires_at = order["expires_at"] | "";
-  if (strptime(expires_at, "%Y-%m-%dT%H:%M:%S", &expires) == nullptr) return;
-  if (mktime(&expires) <= now) return;  // llego tarde: actuar seria usar informacion vieja
+  if (wanted != 0.0f) {
+    time_t now = time(nullptr);
+    if (now < 1700000000) return;
+    struct tm expires = {};
+    const char *expires_at = order["expires_at"] | "";
+    if (strptime(expires_at, "%Y-%m-%dT%H:%M:%S", &expires) == nullptr) return;
+    if (mktime(&expires) <= now) return;  // llego tarde: actuar seria usar informacion vieja
+  }
 
   for (size_t i = 0; i < CHANNEL_COUNT; i++) {
     char expected[96];
     snprintf(expected, sizeof(expected), "biosphere/%s/actuador/%s/orden", INSTALLATION, channels[i].id);
     if (strcmp(topic, expected) != 0) continue;
-    float wanted = order["level"] | 0.0f;
     if (wanted < 0.0f) wanted = 0.0f;
     if (wanted > channels[i].maximum) wanted = channels[i].maximum;  // el maximo lo pone la placa
-    tripped[0] = '\0';
     drive(channels[i], wanted);
     publish_state(channels[i], "");
     return;
@@ -119,8 +125,11 @@ static void reconnect() {
   char orders[96];
   snprintf(orders, sizeof(orders), "biosphere/%s/actuador/+/orden", INSTALLATION);
   mqtt.subscribe(orders, 1);
+  char heartbeat[64];
+  snprintf(heartbeat, sizeof(heartbeat), "biosphere/%s/supervisor", INSTALLATION);
+  mqtt.subscribe(heartbeat, 0);
   mqtt.publish(availability, "conectado", true);
-  last_contact_ms = millis();
+  // last_contact_ms no se toca: que vuelva el intermediario no significa que haya supervisor.
   for (size_t i = 0; i < CHANNEL_COUNT; i++) publish_state(channels[i], "");
 }
 
@@ -134,6 +143,7 @@ void setup() {
   configTime(0, 0, "pool.ntp.org");  // sin hora no se comprueba la caducidad
   mqtt.setServer(BROKER_HOST, BROKER_PORT);
   mqtt.setCallback(on_message);
+  mqtt.setBufferSize(1024);  // por omision son 256 bytes y una orden mas larga se pierde en silencio
 }
 
 void loop() {
