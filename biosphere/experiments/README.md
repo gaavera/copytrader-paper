@@ -91,3 +91,27 @@ nada sobre un invernadero real.
 ```bash
 uv run python -m biosphere.experiments.co2_trial
 ```
+
+## Primer modelo aprendido: ¿se puede predecir la temperatura?
+
+`temperature_model.py` ajusta una regresión lineal sobre la temperatura interior de ahora, la
+exterior, la radiación y la hora del día (en seno y coseno, porque las 23:50 y las 00:10 son
+vecinas y un número de 0 a 24 diría que son los extremos opuestos). La compara con repetir la última
+lectura y con la media histórica de esa hora.
+
+| Horizonte | Modelo | Persistencia | Climatología | Veredicto |
+|---|---|---|---|---|
+| 1 h | 1,34 °C | 2,85 °C | 6,26 °C | aporta: −53 % del error |
+| 6 h | 4,20 °C | 14,6 °C | 6,28 °C | aporta: −33 % del error |
+| 24 h | 4,34 °C | **3,70 °C** | 6,28 °C | **no aporta: 17 % peor** |
+
+La fila de 24 h es la importante: el modelo pierde contra repetir la lectura de ayer a la misma hora,
+porque el ciclo diario devuelve la temperatura a un valor parecido y la regresión no tiene de dónde
+sacar nada mejor. Se publica igualmente, con su ficha y su veredicto, que es la norma de la fase 7.
+
+**Son datos del invernadero virtual.** El informe mide el acuerdo con el modelo mecanicista, no con
+una instalación real, y cada ficha lo dice en su primera línea.
+
+```bash
+uv run python -m biosphere.experiments.temperature_model
+```

@@ -77,11 +77,11 @@ LOCKED`. Ninguno de los tres tiene por qué estar en la misma máquina.
 | `database/` | Esquema, migraciones, datos iniciales | core | 1 **[hecho]** |
 | `backend/` | API REST, permisos, motor de control | todos | 1, 2, 7 y 8 **[hecho]** |
 | `models/` | Integrador, registro de sistemas, cinética, métodos numéricos y ecuaciones biofísicas | core | 2 **[hecho]**, biología ampliada en 5 |
-| `experiments/` | Barridos de parámetros reproducibles desde Python | core, models, simulation, automation | 2 **[hecho]** |
+| `experiments/` | Barridos de parámetros reproducibles desde Python | core, models, simulation, automation, intelligence | 2 **[hecho]** |
 | `simulation/` | Integrador, tiempo sintético, sensores virtuales, gemelo | core, models, automation | 2 y 7 **[hecho]** |
 | `iot/` | Pasarelas a dispositivos y control de calidad | core | 2 **[hecho]**; MQTT en 9 |
 | `automation/` | Controladores, consignas, seguridad, recomendaciones | core | 4 **[hecho]** |
-| `intelligence/` | ML entrenado con datos reales | core, models | 6, pendiente |
+| `intelligence/` | Evaluación de modelos aprendidos; ML con datos reales | core, models | 7 **[evaluación hecha]**, ML pendiente |
 | `frontend/` | Interfaz | API | 3 **[hecho]** |
 
 `core/` e `intelligence/` no estaban en la lista original. El primero evita dependencias circulares; el segundo separa el ML de las ecuaciones de `models/`, que se confundirían. Un test comprueba estas reglas de importación **[hecho]**. Los contratos están en [`ports.py`](../core/biosphere/core/ports.py).

@@ -38,7 +38,7 @@ sin construir y así se declara en la propia aplicación.
 | Interfaz (`frontend/`) | Diez secciones conectadas a la API real | Verificada a mano con capturas en escritorio, tableta y móvil |
 | Infraestructura | `docker compose up` con db, migraciones, api, motor y web | Probado de extremo a extremo |
 
-**Cifras actuales:** 366 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
+**Cifras actuales:** 383 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
 diseño con balances cerrados a error de redondeo.
 
 ## 2. Qué parece existir pero no es lo que aparenta
@@ -94,10 +94,11 @@ estorben, no errores.
 
 ## 5. Siguiente tarea concreta
 
-**Subfase 6.4.** La cola ya está (6.3): un barrido de hasta 200 escenarios se encola y lo calculan
-uno o varios ejecutores, con los dos criterios comprobados con procesos de verdad. Lo que falta de la
-fase 6 es el ML de `intelligence/` entrenado con datos reales, que sigue siendo la única carpeta sin
-contenido útil.
+**Subfase 7.2 — detección de anomalías multivariable.** Ya se puede juzgar un modelo con honradez
+(7.1), así que ahora tiene sentido entrenar alguno. El primero que no necesita datos reales para ser
+útil es la detección de anomalías en la cadena de sensores: un sensor puede estar dando una lectura
+perfectamente plausible por separado y a la vez imposible junto a las demás. Criterio de salida: que
+distinga una avería real de un día raro, con su tasa de falsas alarmas medida.
 
 **Pendiente de la 6.3, declarado:** la cola no tiene interfaz. Se encola y se consulta por la API, y
 el frontend todavía no la muestra. No se ha hecho una pantalla porque no habría nada que enseñar
@@ -137,6 +138,7 @@ seguridad y la capa de proyección.
 | 2026-12 | 5.4 Equipo | Agente de la placa con interbloqueos propios probado contra mosquitto; firmware ESP32 escrito y declarado sin probar; 300 tests |
 | 2026-12 | 6.1 Diseño | Bloques al azar, unidad experimental frente a submuestra y diferencia detectable con la t no central; 311 tests |
 | 2026-12 | Revisión de 5.2-5.4 | La parada llega al agente real, latido, reconexión, perro guardián por separado y rearme; 321 tests |
+| 2026-12 | 7.1 Evaluación de modelos | División temporal con hueco, referencias triviales y ficha con veredicto; primer modelo publicado, peor que la persistencia a 24 h; 383 tests |
 | 2026-12 | 6.3 Cola de trabajos | Cola en PostgreSQL con reclamo atómico y arrendamiento; ejecutor con barrido y optimización; 366 tests |
 | 2026-12 | Revisión del control | Integral del PI que no se descargaba: un grado de error estacionario permanente; 341 tests |
 | 2026-12 | Revisión científica | Cinco errores de física corregidos (oxígeno de la depuradora un 39 % alto, condensación de 86 W/m² ausente, oxígeno de mantenimiento, paso fijo inexacto, rebose del depósito); 340 tests |

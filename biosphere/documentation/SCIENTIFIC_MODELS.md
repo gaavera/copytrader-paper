@@ -428,3 +428,47 @@ forma biomasa, pero consume oxígeno.
 tiempo del oxígeno. El valor anterior, 0,25/kLa, era estable pero daba un 15,8 % de error en un
 reactor poco aireado. Contra lo que sugiere la intuición, el caso difícil es el reactor **pobre**: su
 oxígeno vive en un cuasi-estacionario más rígido.
+
+## 23. Evaluación de modelos aprendidos de datos
+
+Un modelo aprendido no se juzga por su error, sino por su **destreza**: cuánto error quita respecto a
+la cosa más tonta que se pueda hacer en su lugar.
+
+$$ \text{destreza} = 1 - \frac{\text{RMSE del modelo}}{\text{RMSE de la referencia}} $$
+
+Vale 0 si empatan, 1 si el modelo acierta exactamente, y negativa si es peor que la referencia. Un
+valor negativo se publica tal cual: es un resultado.
+
+**Las dos referencias obligatorias.** Ninguna de las dos tiene parámetros que ajustar, y por eso son
+el suelo contra el que medir:
+
+- **Persistencia:** «dentro de un rato habrá lo mismo que ahora». Durísima a corto plazo.
+- **Climatología:** la media histórica a esa hora del día, calculada solo con el tramo de
+  entrenamiento. Es la que importa a horizontes largos, donde la persistencia ya no vale nada.
+
+**La división de los datos es temporal, con hueco.** En una serie de invernadero la autocorrelación
+entre muestras consecutivas es de **0,999** a diez minutos. Repartir al azar pone en el conjunto de
+prueba el vecino en el tiempo de un dato de entrenamiento, y el modelo ya lo ha visto. Además hay una
+segunda fuga, más fina: al predecir a `h` pasos vista, la respuesta de la última muestra de
+entrenamiento está `h` pasos más allá, es decir **dentro del tramo de prueba**. Por eso entre los dos
+tramos se deja un hueco del tamaño del horizonte.
+
+Medido sobre 40 días del invernadero virtual, con una regresión lineal de seis coeficientes:
+
+| Horizonte | RMSE con reparto aleatorio | RMSE con reparto temporal | Persistencia |
+|---|---|---|---|
+| 1 h | 1,20 °C | 1,34 °C | 2,85 °C |
+| 6 h | 2,96 °C | 4,20 °C | 14,6 °C |
+| 24 h | 3,17 °C | **4,34 °C** | **3,70 °C** |
+
+A una hora la fuga esconde un 11 % del error; a seis, un 30 %. Lo grave está en la fila de 24 h: con
+reparto aleatorio el modelo parece batir a la persistencia (3,17 frente a 3,70) y con reparto temporal
+no la bate (4,34 frente a 3,70). **La fuga no abarata el número, cambia la conclusión.**
+
+**No se usa R².** En una serie con ciclo diario, el R² se hace alto sin que el modelo aporte nada: le
+basta con reproducir que de día hace más calor que de noche. La destreza frente a la climatología
+mide justo eso y no se deja engañar.
+
+**Lo que esta evaluación no puede decir.** Si los datos salen del invernadero virtual, mide el acuerdo
+con el modelo mecanicista, no con una instalación real. La procedencia es un campo obligatorio de la
+ficha y aparece en su primera línea, precisamente para que nadie lea la tabla sin leer eso.

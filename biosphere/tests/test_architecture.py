@@ -13,7 +13,10 @@ ALLOWED: dict[str, set[str]] = {
     "iot": {"core"},
     "simulation": {"core", "models", "automation"},
     "intelligence": {"core", "models"},
-    "experiments": {"core", "models", "simulation", "automation"},
+    # `experiments` evalúa también modelos aprendidos, y para eso necesita `intelligence`. No hay
+    # ciclo: `intelligence` solo importa `core` y `models`, y el experimento tiene que estar aquí
+    # porque generar los datos exige `simulation`, que `intelligence` no puede importar.
+    "experiments": {"core", "models", "simulation", "automation", "intelligence"},
     "database": {"core"},
     "backend": {"core", "models", "automation", "iot", "simulation", "intelligence", "database"},
 }

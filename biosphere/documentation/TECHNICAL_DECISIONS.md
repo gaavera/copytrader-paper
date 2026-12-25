@@ -295,3 +295,32 @@ Dos detalles que costaron una vuelta:
 - **Terminar exige seguir siendo el dueño.** `finish` y `heartbeat` llevan el nombre del ejecutor en
   el `WHERE`. Sin eso, el caso peor es silencioso: el ejecutor se queda parado, otro recoge el
   trabajo, el primero vuelve en sí y escribe su resultado encima del ajeno.
+
+## D-36 · Lo primero de `intelligence/` no es un modelo, es la forma de juzgarlo
+
+La carpeta de ML lleva seis fases vacía. Lo primero que se mete en ella no es un predictor: es el
+módulo que decide si un predictor sirve. El orden no es casual.
+
+Un modelo es fácil de ajustar y fácil de presentar bien. Dos decisiones bastan para que un modelo
+inútil parezca bueno, y las dos son las que se toman antes de mirar ningún resultado: cómo se parten
+los datos y contra qué se compara. Si el marco de evaluación se escribe **después** del modelo, se
+escribe sabiendo qué números salen, y entonces ya no es un juez.
+
+Por eso `evaluation.py` impone tres cosas y no se puede esquivar ninguna:
+
+1. **La división es temporal y con hueco.** No hay opción de reparto aleatorio: no está
+   implementada. Medido en este invernadero, a 24 h vista el reparto aleatorio invierte el veredicto
+   (SCIENTIFIC_MODELS.md, apartado 23).
+2. **Sin referencia no hay veredicto.** `evaluate` falla si no se le dan referencias triviales. No
+   emite un veredicto optimista por defecto: no emite ninguno.
+3. **Hay que batirlas todas.** `useful` exige superar por un 5 % a cada referencia. Ganar a la floja
+   y callar la dura es la forma más común de publicar un modelo que no sirve.
+
+El módulo recibe **las predicciones ya calculadas**, nunca el modelo. Así no puede tocar el
+entrenamiento ni mirar el tramo de prueba antes de tiempo, ni aunque alguien se lo pida.
+
+**Primer resultado, publicado aunque sea desigual.** Una regresión lineal sobre la temperatura
+interior, la exterior, la radiación y la hora del día: a 1 h quita el 53 % del error de la
+persistencia, a 6 h el 33 % del de la climatología, y a 24 h es un **17 % peor que repetir la última
+lectura**. Ese último número es la prueba de que el marco funciona: un modelo que no sirve sale
+marcado como que no sirve, y la ficha lo dice en su veredicto.

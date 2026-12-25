@@ -101,10 +101,17 @@ escenarios con cola de trabajos.
 
 ### Fase 7 — Inteligencia artificial
 
-Predicción de cosecha y de estrés con datos reales, detección de anomalías multivariable, visión
-artificial como sensor más (biomasa y área foliar antes que enfermedades), optimización bayesiana,
-algoritmos genéticos y control predictivo. Cada modelo con ficha, comparación contra una referencia
-trivial y publicación del resultado aunque sea peor.
+| Subfase | Qué incluye | Estado |
+|---|---|---|
+| 7.1 | Evaluación honesta: división temporal con hueco, referencias triviales, destreza y ficha | **hecha** |
+| 7.2 | Detección de anomalías multivariable en la cadena de sensores | **siguiente** |
+| 7.3 | Predicción de cosecha y de estrés, con datos reales cuando los haya | pendiente |
+| 7.4 | Optimización bayesiana y control predictivo | pendiente |
+| 7.5 | Visión artificial como un sensor más: biomasa y área foliar antes que enfermedades | pendiente |
+
+Cada modelo con ficha, comparación contra una referencia trivial y publicación del resultado aunque
+sea peor. La 7.1 va primero a propósito: un marco de evaluación escrito después del modelo se escribe
+sabiendo qué números salen, y entonces ya no juzga nada (D-36).
 
 ### Fase 8 — Constructor de procesos
 
