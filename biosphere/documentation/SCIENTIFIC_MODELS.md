@@ -212,3 +212,26 @@ Piezas sueltas en [`hydraulics.py`](../models/biosphere/models/hydraulics.py), c
 Ejemplo con bomba de 1,2 L/s y 20 m sobre 50 m de tubo de 25 mm: a 2 m de altura geométrica da 0,885 L/s (132 W) y a 15 m, 0,452 L/s (126 W). Subir la altura reduce el caudal, no la potencia: eso es lo que hace que una bomba mal elegida gaste casi lo mismo moviendo la mitad.
 
 **Qué no incluye:** golpe de ariete, transitorios de arranque, cavitación (NPSH), accesorios y codos, y fluidos distintos del agua a 20 °C.
+
+## 14. Tratamiento biológico de agua residual
+
+Tercer sistema del motor, en [`wastewater.py`](../models/biosphere/models/wastewater.py): fangos activos con decantador y recirculación, dos poblaciones (heterótrofas y nitrificantes) y seis estados en kg.
+
+**La variable de operación es la edad del fango**, no el caudal de agua:
+
+$$SRT=\frac{\text{biomasa en el reactor}}{\text{biomasa purgada al día}}=\frac{V}{Q_{purga}\cdot f_{espesado}}$$
+
+El decantador devuelve la biomasa al reactor, así que dentro hay mucha más de la que entraría con el agua: por eso un reactor pequeño trata un caudal grande. Solo sale la que se purga. Por debajo de $1/(\mu-b)$ la población se lava, y como las nitrificantes crecen siete veces más despacio, **son siempre las primeras en perderse**.
+
+| Propiedad comprobada | Resultado |
+|---|---|
+| Edad del fango | 20 d con la purga por defecto, e **independiente del caudal de agua**: al doblar el caudal no cambia |
+| Lavado selectivo | Con SRT 1,25 d (límite teórico 1,47 d) las nitrificantes desaparecen, el amonio sale entero y la DQO se sigue eliminando |
+| Balance de DQO | Entrada + lisis = salida + consumo + acumulación, con error menor del 0,3 % |
+| Balance de nitrógeno | Entrada = salida + lo acumulado + lo que se va con el fango, error menor del 0,5 % |
+| Estado estacionario | Localizado con el buscador de raíces y **estable**: todos los autovalores tienen parte real negativa |
+| Demanda de oxígeno | 1,22 kg O₂ por kg de DQO aplicada, dentro del intervalo de ingeniería (1 a 1,5) |
+
+**Dos cosas que el modelo obliga a entender.** La biomasa que muere vuelve al agua como DQO soluble y amonio (lisis): sin ese término, el carbono y el nitrógeno del fango muerto **desaparecerían del balance**, y los tests lo detectan. Y la aireación tiene un umbral neto: con $k_La$ de 1,5 h⁻¹ se elimina el 94 % de la materia orgánica pero solo se nitrifica el 20 %; a partir de 2,5 h⁻¹ el tratamiento es completo y la demanda ya no sube.
+
+**Qué no incluye:** desnitrificación, fósforo, hidrólisis de la fracción particulada, fracción inerte del fango, manto del decantador, alcalinidad y efecto de la temperatura. Es una simplificación docente de ASM1 (13 componentes, 8 procesos), no un sustituto suyo.

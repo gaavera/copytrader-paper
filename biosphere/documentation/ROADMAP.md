@@ -50,8 +50,8 @@ propiedad matemática.
 | 3.1 | Invernadero y cultivo | — · **hecha** |
 | 3.2 | Biorreactor: discontinuo, semicontinuo y continuo, con oxígeno disuelto | 2.2 · **hecha** |
 | 3.3 | Hidráulica: depósitos, bombas, válvulas y circuitos como componentes reutilizables | 2.1 · **hecha** |
-| 3.4 | Tratamiento biológico de aguas: reactor de mezcla completa, fangos activos simplificado | 2.2, 3.3 · **siguiente** |
-| 3.5 | Sensores y actuadores virtuales genéricos, independientes del invernadero | 2.1 |
+| 3.4 | Tratamiento biológico de aguas: reactor de mezcla completa, fangos activos simplificado | 2.2, 3.3 · **hecha** |
+| 3.5 | Sensores y actuadores virtuales genéricos, independientes del invernadero | 2.1 · **siguiente** |
 
 Criterio de salida por sistema: balances cerrados, estado estacionario analítico comprobado donde
 exista, y ficha con limitaciones.
