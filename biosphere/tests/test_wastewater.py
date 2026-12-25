@@ -8,6 +8,7 @@ from biosphere.models.wastewater import (
     COD_PER_BIOMASS,
     MAX_STEP_HOURS,
     NITROGEN_IN_BIOMASS,
+    OXYGEN_PER_COD,
     OXYGEN_PER_NITROGEN,
     Biology,
     Influent,
@@ -113,13 +114,27 @@ def test_the_steady_state_is_stable_and_matches_the_long_simulation() -> None:
 
 
 def test_poor_aeration_stops_nitrification_before_carbon_removal() -> None:
-    """Con poco aire, el amonio sale sin tratar mientras la materia orgánica aún se elimina."""
-    starved = Plant(kla=1.5)
-    _, end = simulate(initial_state(starved), INFLUENT, BIOLOGY, starved, TWO_MONTHS)
-    c = concentrations(end, starved)
-    assert c["oxygen"] < 0.0005  # menos de 0,5 g O2/m³: el oxígeno se consume en cuanto entra
-    assert c["cod"] < 0.1 * INFLUENT.cod  # el carbono sigue eliminándose
-    assert c["ammonium"] > 0.5 * INFLUENT.ammonium  # la nitrificación se ha perdido
+    """Las nitrificantes son las primeras en sufrir: pierden el oxígeno antes que las heterótrofas.
+
+    Es el orden lo que se comprueba, no un punto concreto: su constante de semisaturación de
+    oxígeno es más alta y su crecimiento más lento, así que al quitar aire la nitrificación se
+    degrada antes y más deprisa que la eliminación de materia orgánica.
+    """
+    removal = {}
+    for kla in (12.0, 1.5, 1.0):
+        plant = Plant(kla=kla)
+        _, end = simulate(initial_state(plant), INFLUENT, BIOLOGY, plant, TWO_MONTHS)
+        c = concentrations(end, plant)
+        removal[kla] = (
+            1 - c["cod"] / INFLUENT.cod,
+            1 - c["ammonium"] / INFLUENT.ammonium,
+        )
+    for carbon, nitrogen in removal.values():
+        assert nitrogen < carbon  # nunca se nitrifica mejor de lo que se elimina carbono
+    assert removal[12.0][1] > 0.9  # con aire de sobra, la nitrificación es casi completa
+    # Al estrangular el aire, la nitrificación cae mucho más que la eliminación de carbono
+    assert removal[1.5][1] < 0.7 < removal[1.5][0]
+    assert removal[1.0][1] < 0.25  # y acaba perdiéndose
 
 
 def test_without_influent_the_sludge_decays_and_releases_its_carbon() -> None:
@@ -132,11 +147,20 @@ def test_without_influent_the_sludge_decays_and_releases_its_carbon() -> None:
 
 
 def test_oxygen_demand_is_in_the_engineering_range() -> None:
-    """Una planta que nitrifica consume del orden de 1 a 1,5 kg de O2 por kg de DQO tratada."""
+    """Una planta que nitrifica consume del orden de 0,8 a 1,3 kg de O2 por kg de DQO tratada.
+
+    La cifra no es libre: sale de descontar de la DQO consumida la que se va en el fango, a razón de
+    1,42 kg de DQO por kg de SSV. Restar los kilos de fango en vez de su DQO equivalente daba 1,22 y
+    sobreestimaba la aireación un 39 %, que es el mayor gasto de explotación de una depuradora.
+    """
     _, end = simulate(initial_state(PLANT), INFLUENT, BIOLOGY, PLANT, TWO_MONTHS)
     _, fluxes = step(end, INFLUENT, BIOLOGY, PLANT, 1e-4)
     applied = INFLUENT.flow * INFLUENT.cod  # kg DQO/d
-    assert 1.0 < fluxes.oxygen_demand * 24 / applied < 1.5
+    assert 0.8 < fluxes.oxygen_demand * 24 / applied < 1.3
+    # La demanda se reparte entre carbono y nitrógeno según la estequiometría declarada, sin huecos
+    carbon = fluxes.oxygen_demand - OXYGEN_PER_NITROGEN * fluxes.nitrified
+    assert carbon > 0
+    assert carbon / OXYGEN_PER_COD < fluxes.cod_removed  # parte de la DQO se va en el fango
     # La parte de nitrificación no es despreciable: 4,57 kg de O2 por kg de N
     assert OXYGEN_PER_NITROGEN * fluxes.nitrified > 0.25 * fluxes.oxygen_demand
     # En equilibrio, lo transferido cubre la demanda más el oxígeno que se marcha con el agua

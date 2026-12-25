@@ -91,8 +91,8 @@ Requisito previo: el contrato de pasarela se introduce en la fase 4, antes de qu
 | Subfase | Qué incluye | Estado |
 |---|---|---|
 | 6.1 | Diseño en bloques, aleatorización, unidad experimental y potencia | **hecha** |
-| 6.2 | Informe reproducible del experimento, con diseño, análisis y procedencia | **siguiente** |
-| 6.3 | Cola de trabajos para escenarios masivos | pendiente |
+| 6.2 | Informe reproducible del experimento, con diseño, análisis y procedencia | **hecha** |
+| 6.3 | Cola de trabajos para escenarios masivos | **siguiente** |
 
 
 Diseño de experimentos, bloques y aleatorización, análisis con el compartimento como unidad

@@ -209,3 +209,33 @@ resuscribía. Y no había latido, así que un nivel estable habría acabado en a
 
 Regla que queda: **toda orden de seguridad se prueba con el supervisor y el agente reales a la vez**.
 Un doble que obedece siempre no puede demostrar que el equipo obedece.
+
+## D-32 · Revisión científica de los modelos: cinco errores corregidos
+
+Una lectura de los cuatro modelos buscando errores de física, no de programación, encontró cinco. Los
+cinco pasaban todos los tests, y tres de ellos **tenían un test que los daba explícitamente por
+buenos**. Se corrigen aquí y se deja constancia de cómo se colaron.
+
+| Dónde | Qué estaba mal | Cuánto |
+|---|---|---|
+| `wastewater.py` | La biomasa formada se descontaba de la DQO consumida en kilos de sólidos, no en su DQO equivalente (1,42 kg DQO/kg SSV) | Sobreestimaba la demanda de oxígeno un **39 %**, el mayor gasto de una depuradora |
+| `greenhouse.py` | La condensación en la cubierta quitaba vapor del aire pero no le devolvía su calor latente | **86 W/m²** en una noche húmeda: la deriva pasaba de −22 a −12 °C/h |
+| `bioreactor.py` | El sustrato de mantenimiento se consumía sin pedir oxígeno | La demanda real de un cultivo denso es mayor; se oxida entero a CO₂ |
+| `bioreactor.py` | El paso fijo admitido seguía siendo inexacto con poca aireación | **15,8 %** de error en el oxígeno con kLa = 20 1/h |
+| `hydraulics.py` | Un depósito lleno daba por rebosado todo el caudal de entrada, no el exceso | Un depósito estable aparecía vaciándose |
+
+**Por qué los tests no los vieron.** Tres patrones, y los tres se repiten en cualquier proyecto:
+
+1. **El test comprobaba el código, no la física.** El del depósito afirmaba el resultado erróneo
+   (`rebose = 0,5` cuando lo correcto es 0,3) porque se escribió leyendo la implementación.
+2. **El intervalo era tan ancho que cabía el error.** El de estequiometría aceptaba de 1,0 a 1,5 kg
+   O₂/kg DQO y el valor equivocado caía dentro, en 1,22. Ahora la cifra se justifica a partir de la
+   estequiometría declarada, y no solo contra un intervalo.
+3. **El caso que fallaba no estaba cubierto.** El test de regresión «no cambia ni un dígito» usaba un
+   día seco, donde no hay condensación, así que un cambio de 86 W/m² lo dejaba intacto. Se añadió el
+   caso húmedo.
+
+**Lo que se hace distinto a partir de ahora.** Un test de un modelo no vale si solo comprueba que el
+número no se mueve: tiene que poder deducirse de una estequiometría, de un balance o de un resultado
+analítico. Y un límite de paso se fija comprobando convergencia, no estabilidad: «no estalla» y «es
+correcto» son cosas distintas, y esta es la segunda vez que ese mismo límite se queda corto.

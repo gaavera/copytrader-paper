@@ -81,8 +81,9 @@ def plan_from_pilot(seed: int = SEED) -> Protocol:
         relevant_effect=relevant,
         model_version=MODEL_VERSION,
         assumptions=(
-            f"biomasa de partida con un {BIOMASS_CV:.0%} de variación entre compartimentos (demostración)",
-            f"plantas con un {PLANT_CV:.0%} de variación, {PLANTS} por compartimento (demostración)",
+            f"biomasa de partida con un {BIOMASS_CV * 100:.0f} % de variación entre "
+            "compartimentos (demostración)",
+            f"plantas con un {PLANT_CV * 100:.0f} % de variación, {PLANTS} por compartimento (demostración)",
             "un bloque es una semana, con su temperatura y su radiación",
         ),
     )

@@ -43,7 +43,10 @@ class Tank:
         if inflow < 0 or outflow < 0:
             raise ValueError("Los caudales de un depósito no pueden ser negativos")
         served = outflow if volume > 0 else 0.0
-        overflow = inflow if volume >= self.capacity and inflow > served else 0.0
+        # Rebosa el **exceso**, no todo lo que entra: con el depósito lleno, lo que se sirve se
+        # repone y el nivel se mantiene. Dar por perdido todo el caudal de entrada haría bajar un
+        # depósito que en realidad está estable.
+        overflow = max(0.0, inflow - served) if volume >= self.capacity else 0.0
         return inflow - overflow - served, overflow, outflow - served
 
 

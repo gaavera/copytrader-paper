@@ -402,3 +402,29 @@ lugar de un $p = 0$ que se leería como certeza y que saldría igual con dos tra
 declara significativo cerca del 5 %, y con el efecto que `minimum_difference` promete detectar, cerca
 del 80 %. Los intervalos cubren la diferencia verdadera cerca del 95 %. Con más de dos tratamientos se
 corrigen por Bonferroni.
+
+## 22. Correcciones de la revisión científica
+
+Las ecuaciones de los apartados anteriores describen el modelo **ya corregido**. Lo que cambió, y por
+qué, está en D-32 de TECHNICAL_DECISIONS.md. En resumen:
+
+**Depuradora, demanda de oxígeno.** La DQO consumida que no acaba en biomasa se respira:
+
+$$ \text{O}_2 = 1{,}0\,\bigl(\text{DQO consumida} - 1{,}42\,X_{\text{formada}}\bigr) + 4{,}57\,N_{\text{nitrificado}} $$
+
+El 1,42 es la DQO equivalente de la biomasa (kg DQO/kg SSV), de su fórmula empírica C₅H₇NO₂.
+Descontar los kilos de sólidos en vez de su DQO da un 39 % de más. Resultado tras la corrección:
+**0,98 kg O₂/kg DQO** aplicada, con nitrificación parcial.
+
+**Invernadero, condensación.** El vapor que condensa en la cubierta cede su calor de vaporización al
+aire interior, así que entra en el balance de energía con signo positivo. En una noche húmeda con
+2 °C fuera son **86 W/m²**, la mitad de lo que se pierde por la cubierta.
+
+**Biorreactor, oxígeno de mantenimiento.** El sustrato de mantenimiento se oxida por completo a CO₂ y
+agua: para glucosa, 192 g de O₂ por cada 180 g de sustrato (1,067 mg de O₂ por mg de sustrato). No
+forma biomasa, pero consume oxígeno.
+
+**Biorreactor, paso de integración.** El paso fijo se limita a 0,125/kLa, un octavo de la constante de
+tiempo del oxígeno. El valor anterior, 0,25/kLa, era estable pero daba un 15,8 % de error en un
+reactor poco aireado. Contra lo que sugiere la intuición, el caso difícil es el reactor **pobre**: su
+oxígeno vive en un cuasi-estacionario más rígido.

@@ -41,6 +41,9 @@ MODEL_VERSION = "biorreactor-1.0"
 #: Tope absoluto del paso (h). El real lo manda el oxígeno: ver `max_step_hours`.
 MAX_STEP_HOURS = 0.02
 OXYGEN_MG_PER_G_BIOMASS = 1000.0  # mg de O2 por g de biomasa formada, con el rendimiento Yxo
+#: mg de O2 por g de sustrato oxidado del todo a CO2 y agua. Para glucosa, C6H12O6 + 6 O2: 192 g de
+#: O2 por 180 g de glucosa. El sustrato de mantenimiento se quema entero, no se convierte en nada.
+OXYGEN_MG_PER_G_SUBSTRATE = 1067.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -148,7 +151,13 @@ def _derivatives(x: State, u: Inputs, organism: Organism, vessel: Vessel) -> tup
     maintenance = organism.maintenance * monod(s_now, 1.0, organism.ks)
     uptake = substrate_uptake(mu, organism.biomass_yield, maintenance) * biomass
     product = luedeking_piret(mu, organism.alpha, organism.beta) * biomass
-    respiration = growth / organism.oxygen_yield * OXYGEN_MG_PER_G_BIOMASS
+    # El mantenimiento oxida sustrato sin formar biomasa, y ese oxígeno también se consume: con un
+    # cultivo denso es una parte apreciable de la demanda, y omitirlo hacía creer que un reactor
+    # aireaba de sobra cuando no era así.
+    respiration = (
+        growth / organism.oxygen_yield * OXYGEN_MG_PER_G_BIOMASS
+        + maintenance * biomass * OXYGEN_MG_PER_G_SUBSTRATE
+    )
 
     # El reactor no se desborda ni se vacía por debajo de cero: el caudal se recorta, no se ignora.
     feed = u.feed_rate if volume < vessel.volume_max else 0.0
@@ -167,17 +176,24 @@ def _derivatives(x: State, u: Inputs, organism: Organism, vessel: Vessel) -> tup
 
 
 #: Fracción de la constante de tiempo del oxígeno (1/kLa) que puede durar un paso de RK4.
-#: Con 2,0 el método es *estable* pero no *exacto*: a kLa = 180 1/h daba 12,7 mg/L de oxígeno
-#: disuelto, por encima de la saturación física, en vez de los 0,31 reales. Estable no es correcto.
-STEP_FRACTION = 0.25
+#: Estable no es exacto. Con 2,0 el método era estable y daba 12,7 mg/L de oxígeno disuelto, por
+#: encima de la saturación física, en vez de los 0,31 reales. Con 0,25 seguía desviándose un 15,8 %
+#: en un reactor poco aireado (kLa = 20 1/h), donde el consumo se come casi todo lo que entra y el
+#: oxígeno vive en un cuasi-estacionario muy rígido. Con 0,125 el error cae por debajo del 0,1 % en
+#: los tres reactores de prueba, y ese es el valor comprobado contra el integrador de paso variable.
+STEP_FRACTION = 0.125
 
 
 def max_step_hours(vessel: Vessel) -> float:
     """Paso máximo admisible: el oxígeno responde con constante de tiempo 1/kLa, y manda él.
 
-    Con kLa = 180 1/h esa constante son 20 s, y el paso queda en 5 s. Por eso un reactor bien
+    Con kLa = 180 1/h esa constante son 20 s, y el paso queda en 2,5 s. Por eso un reactor bien
     aireado obliga a pasos más cortos que uno pobre, que es contraintuitivo: lo que manda no es la
     biología, que va en horas, sino la física del gas, que va en segundos.
+
+    Cuidado con la lectura fácil de esa frase: el reactor **pobre** no es el caso cómodo. Su paso es
+    más largo, pero su oxígeno está en un cuasi-estacionario más rígido, y es ahí donde el paso fijo
+    pierde exactitud primero. El límite lo fija la exactitud, no la estabilidad.
 
     Para fermentaciones largas sale mucho más barato `simulate`, de paso variable; este límite es
     para el paso fijo, que es el que necesita un gemelo que avanza al ritmo del reloj.
@@ -276,6 +292,8 @@ SYSTEM = register(
             "Temperatura y pH se suponen controlados; no se modela su lazo de control.",
             "Un solo sustrato limitante y una sola población.",
             "Sin muerte celular ni lisis: la biomasa no decae al agotarse el sustrato.",
+            "El oxígeno de mantenimiento supone la oxidación completa de glucosa; con otro sustrato "
+            "el factor cambia.",
             "Parámetros de demostración, sin calibrar con datos de fermentación reales.",
         ),
         discipline="Ingeniería de bioprocesos",

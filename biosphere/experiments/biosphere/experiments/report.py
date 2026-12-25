@@ -130,7 +130,7 @@ class Report:
         if analysis.defined:
             lines += [
                 f"F = {_number(analysis.f_statistic)} con {len(design.treatments) - 1} y "
-                f"{analysis.degrees_of_freedom} grados de libertad, p = {_probability(analysis.p_value)}.",
+                f"{analysis.degrees_of_freedom} grados de libertad, p {_probability(analysis.p_value)}.",
                 "",
             ]
             reference = design.treatments[0]
@@ -171,4 +171,5 @@ def _number(value: float) -> str:
 
 
 def _probability(value: float) -> str:
-    return "< 0,001" if value < 0.001 else f"{value:.3f}".replace(".", ",")
+    """Trae su propio signo: con p por debajo del umbral, «< 0,001» y no «= < 0,001»."""
+    return "< 0,001" if value < 0.001 else f"= {value:.3f}".replace(".", ",")

@@ -23,7 +23,8 @@ def test_tank_overflows_and_runs_dry_without_losing_track() -> None:
     assert (net, overflow, unserved) == pytest.approx((0.3, 0.0, 0.0))
     # Lleno: lo que entra de más rebosa en lugar de acumularse
     net, overflow, unserved = tank.balance(100.0, inflow=0.5, outflow=0.2)
-    assert (net, overflow, unserved) == pytest.approx((-0.2, 0.5, 0.0))
+    # Lleno: lo que se sirve se repone, así que el nivel se mantiene y rebosa solo el exceso.
+    assert (net, overflow, unserved) == pytest.approx((0.0, 0.3, 0.0))
     # Vacío: no se puede bombear lo que no hay, y se informa
     net, overflow, unserved = tank.balance(0.0, inflow=0.1, outflow=0.4)
     assert (net, overflow, unserved) == pytest.approx((0.1, 0.0, 0.4))

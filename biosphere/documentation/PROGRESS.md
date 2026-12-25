@@ -38,7 +38,7 @@ sin construir y así se declara en la propia aplicación.
 | Interfaz (`frontend/`) | Diez secciones conectadas a la API real | Verificada a mano con capturas en escritorio, tableta y móvil |
 | Infraestructura | `docker compose up` con db, migraciones, api, motor y web | Probado de extremo a extremo |
 
-**Cifras actuales:** 321 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
+**Cifras actuales:** 340 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
 diseño con balances cerrados a error de redondeo.
 
 ## 2. Qué parece existir pero no es lo que aparenta
@@ -94,15 +94,18 @@ estorben, no errores.
 
 ## 5. Siguiente tarea concreta
 
-**Subfase 6.2 — Informe reproducible del experimento.** Un experimento en silico que use el diseño
-de 6.1 de principio a fin: diseño declarado antes de empezar con su diferencia detectable, medidas
-tomadas con el modelo de instrumento (ruido declarado, no inventado), análisis y informe con semilla
-y versión de modelo. Criterio de salida: el informe se puede volver a generar y sale igual.
+**Subfase 6.3 — Cola de trabajos.** Hoy los escenarios se calculan dentro de la petición web, y un
+barrido grande la bloquearía. Hace falta una cola en la propia base de datos, sin servicio nuevo: el
+trabajo se encola, un proceso aparte lo ejecuta y el resultado se consulta. Criterio de salida: un
+trabajo sobrevive a la caída del proceso que lo ejecutaba y nunca se ejecuta dos veces a la vez.
 
 **Lo que queda pendiente y declarado** de la fase 5: el firmware de ESP32 está escrito pero sin
 compilar ni probar en una placa, y el modo `hardware` sigue bloqueado a propósito. El motor aún no
-elige pasarela ni manda latido: usa siempre la simulada. El frontend
-todavía no muestra el estado de calibración ni permite registrar una.
+elige pasarela ni manda latido: usa siempre la simulada. El frontend todavía no muestra el estado de
+calibración ni permite registrar una.
+
+**Revisión científica pendiente.** La de D-32 cubrió los cuatro modelos de proceso. Quedan por
+revisar con el mismo criterio el controlador, el supervisor de seguridad y la capa de proyección.
 
 ## 6. Registro de avance
 
@@ -128,3 +131,4 @@ todavía no muestra el estado de calibración ni permite registrar una.
 | 2026-12 | 5.4 Equipo | Agente de la placa con interbloqueos propios probado contra mosquitto; firmware ESP32 escrito y declarado sin probar; 300 tests |
 | 2026-12 | 6.1 Diseño | Bloques al azar, unidad experimental frente a submuestra y diferencia detectable con la t no central; 311 tests |
 | 2026-12 | Revisión de 5.2-5.4 | La parada llega al agente real, latido, reconexión, perro guardián por separado y rearme; 321 tests |
+| 2026-12 | Revisión científica | Cinco errores de física corregidos (oxígeno de la depuradora un 39 % alto, condensación de 86 W/m² ausente, oxígeno de mantenimiento, paso fijo inexacto, rebose del depósito); 340 tests |

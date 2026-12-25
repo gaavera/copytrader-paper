@@ -220,7 +220,20 @@ def _derivatives(
         to_substrate, lamps, photosynthesis, growth, irrigation * irrigation_ec, ks,
     )  # fmt: skip
     return (
-        (solar + heating + lamps - fog * LATENT_HEAT - ventilation - losses - to_substrate - latent)
+        # La condensación en la cubierta devuelve al aire el calor latente del vapor: en una noche
+        # húmeda son decenas de W/m², comparables a la mitad de las pérdidas por la cubierta. Sin
+        # este término el invernadero se enfriaba casi el doble de rápido de lo que debe.
+        (
+            solar
+            + heating
+            + lamps
+            + condensation * LATENT_HEAT
+            - fog * LATENT_HEAT
+            - ventilation
+            - losses
+            - to_substrate
+            - latent
+        )
         / s.heat_capacity,
         (transpiration + fog - condensation - exchange * (vapour - w.vapour)) / s.height,
         (respiration * 44 / 30 + u.co2_injection - photosynthesis - exchange * (co2 - 420 * CO2_KG_PER_PPM))

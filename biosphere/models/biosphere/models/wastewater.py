@@ -154,7 +154,11 @@ def _derivatives(x: State, influent: Influent, biology: Biology, plant: Plant) -
     # El nitrógeno que no se nitrifica se lo lleva la biomasa nueva al crecer; el de la biomasa que
     # muere vuelve al agua (ver `lysis`).
     assimilated = NITROGEN_IN_BIOMASS * (growth_h + growth_n)
-    demand = OXYGEN_PER_COD * (cod_uptake - growth_h) + OXYGEN_PER_NITROGEN * nitrified
+    # Oxígeno: la DQO consumida que no acaba en biomasa se respira. La biomasa formada se
+    # descuenta **en DQO** (1,42 kg DQO/kg SSV), no en masa de sólidos: confundir las dos unidades
+    # sobreestimaba la demanda un 39 %, y la aireación es el mayor gasto de una depuradora.
+    respired = max(0.0, cod_uptake - COD_PER_BIOMASS * growth_h)
+    demand = OXYGEN_PER_COD * respired + OXYGEN_PER_NITROGEN * nitrified
     transfer = (
         oxygen_transfer(plant.kla, oxygen_saturation(plant.temperature) / 1000, c["oxygen"]) * plant.volume
     )

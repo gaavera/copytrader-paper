@@ -69,3 +69,25 @@ el error de la distribución: declarar de menos engaña y declarar de más no me
 Con el modelo sesgado, en cambio, ni ensanchando hasta el 25 % por hora se llega a la cobertura
 prometida, y el CRPS no baja de 0,40: **un sesgo del modelo no se arregla declarando más
 incertidumbre**. Eso se arregla corrigiendo el modelo, que es otro trabajo (fase 7).
+
+## Ensayo de CO2: el ejemplo completo
+
+`co2_trial.py` recorre el camino entero de un experimento, sin saltarse ningún paso:
+
+1. **Pregunta.** ¿Enriquecer a 800 ppm aumenta la materia seca frente a los 420 ppm del aire?
+2. **Piloto.** Cinco bloques para estimar la dispersión entre unidades: σ = 3,65 g MS/m².
+3. **Tamaño.** Con esa σ hacen falta **21 bloques** para detectar 3,36 g MS/m² (el 5 % del testigo)
+   con un 80 % de potencia. El ensayo no empieza hasta tener bloques suficientes: con un tope de 16
+   se niega a arrancar, que es lo correcto, en vez de dar un resultado sin potencia.
+4. **Ejecución y análisis.** 420 ppm → 64,0 g MS/m²; 800 ppm → 92,4. Diferencia **28,4 g MS/m²**
+   (IC 95 %: 24,6 a 32,3), p < 0,001.
+5. **Informe.** Queda en un Markdown con su huella SHA-256. Dos ejecuciones dan archivos idénticos.
+
+Que la diferencia salga tan por encima del efecto buscado no es mérito del diseño: el modelo
+responde al CO2 con una curva fija y sin ruido entre temporadas. **Es una simulación, no una
+validación.** Sirve para comprobar que el procedimiento funciona de punta a punta, no para afirmar
+nada sobre un invernadero real.
+
+```bash
+uv run python -m biosphere.experiments.co2_trial
+```

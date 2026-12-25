@@ -11,7 +11,7 @@ son propiedades que deben cumplirse por física, por matemáticas o por segurida
 | Comportamiento físico | Calentar sube la temperatura; ventilar no enfría si fuera hace más calor; sustrato seco reduce transpiración | `tests/test_models.py` |
 | Seguridad | Un test por interbloqueo; todo actuador queda siempre decidido; equipo deshabilitado nunca recibe orden | `tests/test_automation.py` |
 | Control | Histéresis sin oscilación, lazo sin lectura válida no decide, iluminación que respeta la integral diaria | `tests/test_automation.py` |
-| Regresión numérica | Una refactorización no cambia ni un dígito | `tests/test_dynamics.py` |
+| Regresión numérica | Una refactorización no cambia ni un dígito, en día seco **y** en noche con condensación | `tests/test_dynamics.py` |
 | Integración con base de datos | Esquema, migraciones, siembra, restricciones | `tests/test_database.py` |
 | Extremo a extremo del motor | Histórico, reanudación con hueco, órdenes, modos | `tests/test_engine.py` |
 | API | Permisos por rol, separación medida/predicción, códigos de error | `tests/test_api.py` |
@@ -19,6 +19,8 @@ son propiedades que deben cumplirse por física, por matemáticas o por segurida
 | Calibración | Un punto no da ganancia, deriva solo con dos, vencimiento y error esperado | `tests/test_calibration.py` |
 | Cadena completa con equipo | Orden recortada, caducada, válvula que se cierra sola, perro guardián | `tests/test_device.py` |
 | Diseño experimental | Bloque completo, sorteo repetible, submuestras que no inflan, potencia de tabla | `tests/test_design.py` |
+| Informe de experimento | Se niega a empezar sin potencia, huella reproducible, conclusión fiel al análisis | `tests/test_report.py` |
+| Oxígeno y balances | Estequiometría deducida, no un intervalo ancho; convergencia del paso, no estabilidad | `tests/test_wastewater.py`, `tests/test_bioreactor.py` |
 | Enlace MQTT real | Órdenes sin retener, estado retenido, testamento del equipo, basura descartada | `tests/test_mqtt.py` |
 | Gemelo y asimilación | Descriptor validado, mejora medida frente a simular a ciegas, bandas calibradas | `tests/test_twin.py`, `tests/test_assimilation.py`, `tests/test_forecast.py` |
 | Arquitectura | Reglas de importación entre módulos y citas existentes en la bibliografía | `tests/test_architecture.py` |
@@ -45,6 +47,13 @@ y hablan por la red local con un equipo de mentira. No hay intermediario simulad
 está instalado, los tests se saltan y lo dicen, en lugar de fingir una conexión que no existe.
 
 ## 3. Criterios de aceptación por tipo de módulo
+
+**Antes de escribir un test de un modelo**, conviene saber cómo fallan: la revisión documentada en
+D-32 encontró cinco errores de física que pasaban los tests, tres de ellos con un test que los daba
+por buenos. Los tres motivos fueron: afirmar el resultado del código en vez del de la física, poner
+un intervalo tan ancho que el error cabía dentro, y no cubrir el caso donde el término ausente
+actúa. Un número en un test debe poder deducirse de una estequiometría, un balance o una solución
+analítica; si no, no comprueba nada.
 
 **Un modelo nuevo no se da por terminado sin:**
 

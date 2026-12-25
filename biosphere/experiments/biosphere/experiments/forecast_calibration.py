@@ -59,7 +59,7 @@ def main() -> None:
     }
     result = Sweep("calibracion-prediccion", case, grid).run(workers=4)
     data, meta = save(result, ROOT / "experiments/resultados")
-    print(f"Banda del {LEVEL:.0%}; 36 casos. Media de tres semillas:")
+    print(f"Banda del {LEVEL * 100:.0f} %; 36 casos. Media de tres semillas:")
     print(f"{'ruido/h':>8} {'sesgado':>8} {'cobertura':>10} {'CRPS g/L':>9} {'anchura':>8}")
     for biased in (False, True):
         for noise in noises:

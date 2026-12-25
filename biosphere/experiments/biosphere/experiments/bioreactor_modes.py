@@ -56,7 +56,7 @@ def main() -> None:
     print(
         f"Máxima productividad {best.outputs['productividad_g_l_h']:.3f} g/L·h "
         f"con D = {best.parameters['dilucion']} 1/h "
-        f"(conversión {best.outputs['conversion']:.0%})"
+        f"(conversión {best.outputs['conversion'] * 100:.0f} %)"
     )
     print(f"Guardado en {data.name} y {meta.name}")
 

@@ -9,6 +9,7 @@ import pytest
 from biosphere.models import registry
 from biosphere.models.bioreactor import (
     MAX_STEP_HOURS,
+    OXYGEN_MG_PER_G_BIOMASS,
     STEP_FRACTION,
     Inputs,
     Organism,
@@ -152,9 +153,9 @@ def test_the_step_limit_follows_the_aeration() -> None:
         step(start, Inputs.batch(), ORGANISM, VESSEL, max_step_hours(VESSEL) * 1.1)
 
 
-def run_fixed(start: State, vessel: Vessel, hours: float) -> State:
+def run_fixed(start: State, vessel: Vessel, hours: float, *, divisor: float = 1) -> State:
     """Integra con el paso fijo máximo que el reactor admite, como hace un motor de tiempo real."""
-    dt, state, remaining = max_step_hours(vessel), start, hours
+    dt, state, remaining = max_step_hours(vessel) / divisor, start, hours
     while remaining > 1e-12:
         state, _ = step(state, Inputs.batch(), ORGANISM, vessel, min(dt, remaining))
         remaining -= min(dt, remaining)
@@ -202,3 +203,29 @@ def test_the_system_is_registered_with_its_card() -> None:
     card = registry.get("biorreactor")
     assert {spec.name for spec in card.states} == set(State._fields)
     assert card.limitations and card.status == "available"
+
+
+@pytest.mark.parametrize("vessel", [VESSEL, AERATED, Vessel(kla=20.0)])
+def test_the_fixed_step_limit_is_set_by_accuracy_not_stability(vessel: Vessel) -> None:
+    """El paso admitido tiene que ser exacto, no solo no estallar.
+
+    Con media constante de tiempo del oxígeno (0,5/kLa) el paso es estable y se desvía un 15,8 % en
+    el reactor poco aireado. Lo que se comprueba aquí es que el límite que usa el modelo ya está en
+    la zona donde reducir el paso no cambia el resultado.
+    """
+    start = initial_state(vessel, volume=5.0, biomass=0.3, substrate=25.0)
+    _, reference = simulate(start, Inputs.batch(), ORGANISM, vessel, np.linspace(0, 2, 9))
+    coarse = run_fixed(start, vessel, 2.0, divisor=1)
+    fine = run_fixed(start, vessel, 2.0, divisor=4)
+    assert coarse.oxygen == pytest.approx(reference.oxygen, rel=1e-3)
+    assert fine.oxygen == pytest.approx(coarse.oxygen, rel=1e-3)  # ya ha convergido
+
+
+def test_maintenance_also_consumes_oxygen() -> None:
+    """El sustrato de mantenimiento se quema entero: pedía cero oxígeno y eso no es posible."""
+    vessel, dense = VESSEL, initial_state(VESSEL, volume=5.0, biomass=8.0, substrate=25.0)
+    _, fluxes = step(dense, Inputs.batch(), ORGANISM, vessel, max_step_hours(vessel))
+    growth_only = fluxes.mu * dense.biomass / ORGANISM.oxygen_yield * OXYGEN_MG_PER_G_BIOMASS
+    assert fluxes.oxygen_uptake > growth_only
+    # Con un cultivo denso el mantenimiento no es un detalle: aquí pasa del 2 % de la demanda
+    assert (fluxes.oxygen_uptake - growth_only) / fluxes.oxygen_uptake > 0.02
