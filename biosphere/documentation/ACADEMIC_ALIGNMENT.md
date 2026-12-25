@@ -205,13 +205,19 @@ figuras de informe, y la API solo como una forma más de llamar a lo mismo.
 
 Esto es una sugerencia de ritmo, no un compromiso; depende de tu matrícula real.
 
+> **Nota de diciembre de 2026.** El orden real ha ido por delante de esta tabla: los modelos de los
+> módulos A (biorreactor) y C (aguas) ya están construidos, en su nivel 1-2, porque el motor genérico
+> los hacía baratos. Lo que queda pendiente de cursar es la interpretación fina y la calibración, no
+> la implementación. Construir el modelo antes de ver la asignatura sirve para llegar con las
+> preguntas hechas; no sustituye a la asignatura.
+
 | Momento | Qué construir | Qué asignatura lo respalda |
 |---|---|---|
 | Ahora (1.º) | Terminar el invernadero: calibración, validación, documentación | Física, matemáticas, química, biología vegetal |
 | 2.º | Analítica de bioprocesos (módulo B) y diseño de experimentos | Estadística, bioquímica, microbiología |
-| 2.º-3.º | Extraer el motor genérico y añadir el biorreactor nivel 1-2 (módulo A) | Transferencia de calor y materia, bioreactores |
+| 2.º-3.º | ~~Extraer el motor genérico y añadir el biorreactor nivel 1-2 (módulo A)~~ **hecho**; subir a nivel 3: inhibiciones, lote alimentado óptimo, escalado | Transferencia de calor y materia, bioreactores |
 | 3.º | Bioinstrumentación completa (módulo D) y control avanzado | Bioinstrumentación y control, circuitos |
-| 3.º-4.º | Tratamiento de aguas (módulo C) y sistema acoplado | Bioremediación, tratamiento de residuos |
+| 3.º-4.º | Tratamiento de aguas (módulo C, **modelo ya construido**: falta calibrar y acoplar) y sistema acoplado | Bioremediación, tratamiento de residuos |
 | TFG | Asimilación de datos, optimización multiobjetivo o validación experimental | El que elijas |
 
 ## 10. Competencias transferibles
