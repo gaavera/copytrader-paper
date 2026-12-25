@@ -76,7 +76,7 @@ estorben, no errores.
 | 2. Motor científico y matemático | **Parcial**: integrador genérico, balances y transferencia de calor y masa del invernadero hechos; cinética y transferencia de oxígeno y métodos numéricos hechos; falta el paquete de experimentos |
 | 3. Simulación de sistemas biológicos | **Completa**: invernadero, biorreactor, hidráulica, aguas e instrumentos virtuales |
 | 4. Gemelo digital universal | **Completa**: descriptor, asimilación, predicción y contrato de pasarela |
-| 5. Bioinstrumentación y hardware | Pendiente, bloqueado a propósito |
+| 5. Bioinstrumentación y hardware | **En curso**: contrato de pasarela (4.4) y motor encaminado por ella (5.1). El modo hardware sigue bloqueado a propósito |
 | 6. Laboratorio experimental | Pendiente |
 | 7. IA y aprendizaje automático | Pendiente; hoy solo hay reglas declaradas como tales |
 | 8. Constructor visual | Pendiente |
