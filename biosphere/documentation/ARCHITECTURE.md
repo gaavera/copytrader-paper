@@ -77,7 +77,7 @@ LOCKED`. Ninguno de los tres tiene por qué estar en la misma máquina.
 | `database/` | Esquema, migraciones, datos iniciales | core | 1 **[hecho]** |
 | `backend/` | API REST, permisos, motor de control | todos | 1, 2, 7 y 8 **[hecho]** |
 | `models/` | Integrador, registro de sistemas, cinética, métodos numéricos y ecuaciones biofísicas | core | 2 **[hecho]**, biología ampliada en 5 |
-| `experiments/` | Barridos de parámetros reproducibles desde Python | core, models, simulation, automation, intelligence | 2 **[hecho]** |
+| `experiments/` | Barridos de parámetros reproducibles desde Python | core, models, simulation, automation, intelligence, iot | 2 **[hecho]** |
 | `simulation/` | Integrador, tiempo sintético, sensores virtuales, gemelo | core, models, automation | 2 y 7 **[hecho]** |
 | `iot/` | Pasarelas a dispositivos y control de calidad | core | 2 **[hecho]**; MQTT en 9 |
 | `automation/` | Controladores, consignas, seguridad, recomendaciones | core | 4 **[hecho]** |

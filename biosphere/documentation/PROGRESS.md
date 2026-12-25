@@ -38,7 +38,7 @@ sin construir y así se declara en la propia aplicación.
 | Interfaz (`frontend/`) | Diez secciones conectadas a la API real | Verificada a mano con capturas en escritorio, tableta y móvil |
 | Infraestructura | `docker compose up` con db, migraciones, api, motor y web | Probado de extremo a extremo |
 
-**Cifras actuales:** 383 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
+**Cifras actuales:** 400 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
 diseño con balances cerrados a error de redondeo.
 
 ## 2. Qué parece existir pero no es lo que aparenta
@@ -94,11 +94,15 @@ estorben, no errores.
 
 ## 5. Siguiente tarea concreta
 
-**Subfase 7.2 — detección de anomalías multivariable.** Ya se puede juzgar un modelo con honradez
-(7.1), así que ahora tiene sentido entrenar alguno. El primero que no necesita datos reales para ser
-útil es la detección de anomalías en la cadena de sensores: un sensor puede estar dando una lectura
-perfectamente plausible por separado y a la vez imposible junto a las demás. Criterio de salida: que
-distinga una avería real de un día raro, con su tasa de falsas alarmas medida.
+**Subfase 7.3 — predicción de cosecha y de estrés.** Es la primera que choca de frente con el límite
+de fondo: sin datos reales, un modelo de cosecha predice la cosecha del modelo. Antes de escribir
+nada hay que decidir qué se puede afirmar con datos simulados y qué no, porque aquí la tentación de
+pasar una simulación por una validación es máxima.
+
+**Lo que no tiene interfaz todavía**, y está declarado: ni la cola de trabajos (6.3) ni la vigilancia
+de sensores (7.2) se ven en el frontend. La vigilancia, además, no está enganchada al motor: vive en
+un experimento que se ejecuta a mano. Engancharla exige decidir antes qué se hace con una alarma, y
+eso toca al supervisor de seguridad, no al ML.
 
 **Pendiente de la 6.3, declarado:** la cola no tiene interfaz. Se encola y se consulta por la API, y
 el frontend todavía no la muestra. No se ha hecho una pantalla porque no habría nada que enseñar
@@ -138,6 +142,7 @@ seguridad y la capa de proyección.
 | 2026-12 | 5.4 Equipo | Agente de la placa con interbloqueos propios probado contra mosquitto; firmware ESP32 escrito y declarado sin probar; 300 tests |
 | 2026-12 | 6.1 Diseño | Bloques al azar, unidad experimental frente a submuestra y diferencia detectable con la t no central; 311 tests |
 | 2026-12 | Revisión de 5.2-5.4 | La parada llega al agente real, latido, reconexión, perro guardián por separado y rearme; 321 tests |
+| 2026-12 | 7.2 Detección de averías | Reconstrucción multivariable con CUSUM calibrado: pilla cuatro averías que el control por sensor no ve, con 0 falsas alarmas al mes medidas; 400 tests |
 | 2026-12 | 7.1 Evaluación de modelos | División temporal con hueco, referencias triviales y ficha con veredicto; primer modelo publicado, peor que la persistencia a 24 h; 383 tests |
 | 2026-12 | 6.3 Cola de trabajos | Cola en PostgreSQL con reclamo atómico y arrendamiento; ejecutor con barrido y optimización; 366 tests |
 | 2026-12 | Revisión del control | Integral del PI que no se descargaba: un grado de error estacionario permanente; 341 tests |

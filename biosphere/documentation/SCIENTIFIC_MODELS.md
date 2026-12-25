@@ -472,3 +472,50 @@ mide justo eso y no se deja engañar.
 **Lo que esta evaluación no puede decir.** Si los datos salen del invernadero virtual, mide el acuerdo
 con el modelo mecanicista, no con una instalación real. La procedencia es un campo obligatorio de la
 ficha y aparece en su primera línea, precisamente para que nadie lea la tabla sin leer eso.
+
+## 24. Detección de averías de sensor por reconstrucción
+
+El control de calidad en línea mira cada sensor por separado: rango, salto brusco y valor congelado.
+Eso deja pasar las averías que no parecen averías. Medido en el invernadero virtual, **no detecta
+ninguna** de estas cuatro, porque las cuatro dan valores plausibles y sin saltos:
+
+| Avería inyectada | Control por sensor | Reconstrucción |
+|---|---|---|
+| Sesgo repentino de +1 °C | no la ve | 32,2 h |
+| Sesgo repentino de +3 °C | no la ve | 6,5 h |
+| Deriva de 4 °C en 30 días | no la ve | 129,3 h |
+| Atascado en 21 °C con ruido de 0,1 °C | no la ve | 3,3 h |
+
+**Cómo funciona.** Se reconstruye la temperatura del aire a partir de las demás variables —la del
+sustrato, la humedad relativa, la exterior, la radiación y la hora del día— **sin usarla a ella**. Si
+el sensor se reconstruyera a partir de sí mismo, un sesgo entraría por los dos lados y se cancelaría.
+El residuo de esa reconstrucción es de 0,79 °C, y sobre él va un CUSUM de dos colas, que acumula los
+desvíos pequeños y sostenidos y pasa por alto los picos sueltos: la diferencia entre una avería y una
+nube.
+
+La variable testigo más valiosa es la temperatura del sustrato. Sigue a la del aire con retardo por
+pura inercia térmica, así que un sensor de aire averiado rompe esa relación aunque el resto cuadre.
+
+**Dos cosas que hay que calibrar con datos, no con una tabla.**
+
+1. *El umbral.* Los residuos tienen una autocorrelación de **0,993**: las muestras consecutivas no
+   son independientes ni de lejos, y el CUSUM supone que lo son. Con el umbral de libro (5 veces la
+   desviación acumulada) dispara cientos de veces al mes. El umbral que de verdad da una falsa alarma
+   al mes es **106**, veinte veces mayor, y solo se averigua probándolo sobre un tramo sano.
+2. *El tramo de calibración.* Tiene que cubrir al menos el intervalo entre falsas alarmas que se
+   pide. Calibrar «una al mes» con diez días es calibrar «ninguna en diez días», que es mucho más
+   exigente: el umbral sale en 793 en vez de 106 y un sesgo de un grado deja de detectarse. El
+   módulo rechaza esa petición en vez de devolver un número inútil.
+
+**La reconstrucción caduca, y por eso se reajusta.** La relación entre variables cambia conforme
+crece el cultivo: el dosel que había hace dos meses tenía la mitad de hoja y transpiraba la mitad.
+Con una reconstrucción ajustada una sola vez, el umbral calibrado para una falsa alarma al mes da
+**diecisiete** en el tramo siguiente. Reajustando a diario con los treinta días anteriores, la tasa
+medida en un tramo sano distinto se queda en **0,0 al mes**.
+
+**El precio del reajuste, declarado.** Un detector que se reajusta aprende como normal cualquier
+desvío que crezca más despacio que su ventana, y una deriva lenta de sensor es exactamente eso: tarda
+129 h (5,4 días) en delatarse, y con una ventana de 14 días en vez de 30 tarda 346 h. Para esa avería
+la herramienta correcta es la calibración contra patrón (apartado 19), que la mide en una tarde. Los
+dos métodos no compiten: la calibración dice dónde está el sensor el día que se calibra, y esto dice
+qué pasa entre dos calibraciones.

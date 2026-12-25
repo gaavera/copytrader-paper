@@ -23,6 +23,7 @@ son propiedades que deben cumplirse por física, por matemáticas o por segurida
 | Cola de trabajos | Cuatro **procesos** contra veinte trabajos sin solapes, y un ejecutor muerto con SIGKILL cuyo trabajo recoge otro | `tests/test_queue.py` |
 | Ejecutor y su API | Barrido con su procedencia, petición inválida que no se reintenta, encolar sin calcular | `tests/test_worker.py` |
 | Evaluación de modelos | El reparto aleatorio esconde error (medido), la climatología no mira el futuro, hay que batir todas las referencias, la destreza negativa se publica | `tests/test_evaluation.py` |
+| Detección de averías | Pilla cuatro averías que el control por sensor no ve, un pico suelto no dispara, el reajuste mantiene válida la calibración | `tests/test_anomaly.py` |
 | Oxígeno y balances | Estequiometría deducida, no un intervalo ancho; convergencia del paso, no estabilidad | `tests/test_wastewater.py`, `tests/test_bioreactor.py` |
 | Enlace MQTT real | Órdenes sin retener, estado retenido, testamento del equipo, basura descartada | `tests/test_mqtt.py` |
 | Gemelo y asimilación | Descriptor validado, mejora medida frente a simular a ciegas, bandas calibradas | `tests/test_twin.py`, `tests/test_assimilation.py`, `tests/test_forecast.py` |

@@ -324,3 +324,30 @@ interior, la exterior, la radiación y la hora del día: a 1 h quita el 53 % del
 persistencia, a 6 h el 33 % del de la climatología, y a 24 h es un **17 % peor que repetir la última
 lectura**. Ese último número es la prueba de que el marco funciona: un modelo que no sirve sale
 marcado como que no sirve, y la ficha lo dice en su veredicto.
+
+## D-37 · El detector de averías se calibra y se reajusta, y las dos cosas se miden
+
+La detección de anomalías es el sitio donde más fácil es publicar algo que no funciona, porque el
+fallo no se ve: un detector mal calibrado da alarmas que nadie mira, y uno demasiado prudente no da
+ninguna y parece que todo va bien. Las dos cosas se ven igual desde fuera: una pantalla tranquila.
+
+Por eso el módulo obliga a medir dos números antes de usarlo, y la ficha los publica juntos:
+
+- **Falsas alarmas al mes**, medidas en un tramo sano **distinto** del de calibración. La del tramo de
+  calibración es el ajuste, no el comportamiento.
+- **Retardo de detección** para cada avería inyectada. Detectarlo todo tarde no es detectar.
+
+`Audit.usable` exige las dos cosas a la vez: no más de diez falsas alarmas al mes y al menos una
+avería detectada en menos de un día. Un detector que cumpla solo una mitad no sirve.
+
+**Por qué no un modelo más complicado.** La reconstrucción es una regresión lineal de seis
+coeficientes. Con ella, el residuo es de 0,79 °C sobre una variable que oscila 9 °C, y el detector
+pilla las cuatro averías que el control por sensor no ve. Un modelo con más capacidad bajaría el
+residuo, pero el cuello de botella no es ese: es la autocorrelación del residuo, que obliga a un
+umbral veinte veces mayor que el de libro. Mientras eso mande, afinar el modelo no mejora la
+detección. Si algún día se cambia, la comparación ya está: hay que batir estos retardos con la misma
+tasa de falsas alarmas.
+
+**Lo que no cubre.** No dice *qué* sensor miente cuando hay varios implicados: dice que la relación
+se ha roto. Aislar el culpable pide reconstruir cada variable desde las demás y comparar residuos, y
+eso no se publica hasta poder medir con qué acierto lo hace.

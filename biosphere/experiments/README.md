@@ -115,3 +115,24 @@ una instalación real, y cada ficha lo dice en su primera línea.
 ```bash
 uv run python -m biosphere.experiments.temperature_model
 ```
+
+## Vigilancia de sensores: pillar al que miente
+
+`sensor_watch.py` compara el control de calidad por sensor con la vigilancia por reconstrucción,
+sobre las mismas averías y los mismos 90 días. Las cuatro averías dan valores dentro del rango del
+instrumento y sin saltos bruscos, así que el control por sensor **no ve ninguna**.
+
+| Avería | Control por sensor | Reconstrucción |
+|---|---|---|
+| Sesgo de +1 °C | no la ve | 32,2 h |
+| Sesgo de +3 °C | no la ve | 6,5 h |
+| Deriva de 4 °C en 30 días | no la ve | 129,3 h |
+| Atascado en 21 °C con ruido | no la ve | 3,3 h |
+
+Calibrado para una falsa alarma al mes, la tasa medida en un tramo sano distinto es de 0,0 al mes.
+La deriva lenta tarda cinco días y medio: para esa avería la herramienta es calibrar el sensor contra
+un patrón, no la estadística. El porqué de cada número está en SCIENTIFIC_MODELS.md, apartado 24.
+
+```bash
+uv run python -m biosphere.experiments.sensor_watch
+```
