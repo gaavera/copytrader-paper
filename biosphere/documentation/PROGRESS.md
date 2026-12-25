@@ -21,6 +21,7 @@ sin construir y así se declara en la propia aplicación.
 | Métodos numéricos (`models/numerics.py`) | Sistemas rígidos, estado estacionario y sensibilidad | `tests/test_numerics.py`: problemas con solución exacta |
 | Modelo de invernadero (`models/greenhouse.py`) | 9 estados: aire, vapor, CO2, sustrato, agua, sales, pH, biomasa y depósito | `tests/test_models.py`: cierre de balances, convergencia, signos de respuesta |
 | Invernadero virtual (`simulation/plant.py`) | Instrumentos con ruido, deriva y averías programables | Usado por el motor y por los tests de extremo a extremo |
+| Predicción (`models/forecast.py`) | Bandas del conjunto con comprobación de cobertura y CRPS | `tests/test_forecast.py`: banda honesta y detección de la que no lo es |
 | Asimilación (`models/assimilation.py`) | Filtro de conjunto independiente del sistema, con rechazo de lecturas inservibles | `tests/test_assimilation.py`: mejora medida frente a simular a ciegas |
 | Descriptor de gemelo (`models/twin.py`) | Sistema, sensores, actuadores y constantes en YAML, validados contra el sistema real | `tests/test_twin.py`: dos sistemas, errores de unidad y de recorrido |
 | Escenarios del invernadero (`simulation/scenarios.py`) | Escenarios A/B a 24 h, 7 y 30 días con agua, energía, crecimiento, estrés y coste | `tests/test_api.py`: dos escenarios completos, rechazo de horizontes no admitidos |
@@ -32,7 +33,7 @@ sin construir y así se declara en la propia aplicación.
 | Interfaz (`frontend/`) | Diez secciones conectadas a la API real | Verificada a mano con capturas en escritorio, tableta y móvil |
 | Infraestructura | `docker compose up` con db, migraciones, api, motor y web | Probado de extremo a extremo |
 
-**Cifras actuales:** 243 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
+**Cifras actuales:** 252 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
 diseño con balances cerrados a error de redondeo.
 
 ## 2. Qué parece existir pero no es lo que aparenta
@@ -73,7 +74,7 @@ estorben, no errores.
 | 1. Arquitectura e infraestructura | **Completa** |
 | 2. Motor científico y matemático | **Parcial**: integrador genérico, balances y transferencia de calor y masa del invernadero hechos; cinética y transferencia de oxígeno y métodos numéricos hechos; falta el paquete de experimentos |
 | 3. Simulación de sistemas biológicos | **Completa**: invernadero, biorreactor, hidráulica, aguas e instrumentos virtuales |
-| 4. Gemelo digital universal | **Parcial**: descriptor (4.1) y asimilación (4.2) hechos; faltan predicción con incertidumbre y contrato de pasarela |
+| 4. Gemelo digital universal | **Parcial**: descriptor, asimilación y predicción hechos; falta el contrato de pasarela (4.4) |
 | 5. Bioinstrumentación y hardware | Pendiente, bloqueado a propósito |
 | 6. Laboratorio experimental | Pendiente |
 | 7. IA y aprendizaje automático | Pendiente; hoy solo hay reglas declaradas como tales |
@@ -88,11 +89,10 @@ estorben, no errores.
 
 ## 5. Siguiente tarea concreta
 
-**Subfase 4.3 — Predicción con incertidumbre y comparación real contra simulado.** El conjunto del
-filtro ya es una muestra de estados posibles: propagarlo hacia delante da una predicción con banda,
-no una línea. Criterio de salida: la banda declarada contiene al valor verdadero aproximadamente la
-fracción de veces que promete (comprobación de calibración), y existe una métrica de desviación
-entre gemelo e instalación que no dependa del sistema.
+**Subfase 4.4 — Contrato de pasarela de dispositivo.** Es deuda técnica declarada desde la primera
+auditoría: `iot/` no tiene un contrato `DeviceGateway`. Se define **antes** de que exista hardware,
+para que la fase 5 implemente una interfaz ya probada contra una pasarela simulada, y para que el
+modo `hardware` siga bloqueado por construcción y no por una comprobación suelta.
 
 ## 6. Registro de avance
 
@@ -110,3 +110,4 @@ entre gemelo e instalación que no dependa del sistema.
 | 2026-12 | 3.5 instrumentos | Sensores con ruido, deriva, retardo, resolución, saturación y avería; actuadores con banda muerta y límite de velocidad; **fase 3 cerrada**; 212 tests |
 | 2026-12 | 4.1 descriptor | Gemelo declarativo con driver, sensores y actuadores validados; dos sistemas sobre el mismo código; paso del biorreactor corregido; 231 tests |
 | 2026-12 | 4.2 asimilación | Filtro de Kalman de conjunto sobre el descriptor: 59 % menos de error con el modelo sesgado; lecturas inservibles rechazadas; 243 tests |
+| 2026-12 | 4.3 predicción | Bandas del conjunto, cobertura y CRPS; medido que un sesgo no se arregla ensanchando la banda; 252 tests |

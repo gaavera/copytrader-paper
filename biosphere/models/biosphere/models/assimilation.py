@@ -26,6 +26,7 @@ sensor saturado o averiado arrastraría el estado hacia un valor inventado, y el
 apariencia de haber mejorado.
 """
 
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
@@ -58,10 +59,11 @@ class Analysis:
 
 
 def relative_noise(reference: Sequence[float], fraction: float, floor: float = 1e-9) -> tuple[float, ...]:
-    """Ruido de proceso como fracción de un estado de referencia, con un suelo para los ceros.
+    """Ruido de proceso **por hora**, como fracción de un estado de referencia.
 
     El ruido de proceso representa lo que el modelo no sabe. No hay forma de deducirlo del modelo:
-    se declara, y declararlo mal es la causa habitual de que un filtro no funcione.
+    se declara, y declararlo mal es la causa habitual de que un filtro no funcione. Se declara como
+    una tasa para que el resultado no dependa de cada cuánto se avance el gemelo.
     """
     if not 0 < fraction < 1:
         raise ValueError(f"La fracción de ruido debe estar entre 0 y 1: {fraction}")
@@ -82,7 +84,7 @@ class EnsembleFilter:
         rng: np.random.Generator,
         *,
         members: int = 32,
-        process_noise: Sequence[float],
+        process_noise: Sequence[float],  # desviación típica por hora, estado a estado
         inflation: float = 1.02,
         initial_spread: float = 0.1,
     ) -> None:
@@ -129,14 +131,22 @@ class EnsembleFilter:
                 members[:, index] = np.minimum(members[:, index], spec.maximum)
         return members
 
+    def perturbation(self, dt_seconds: float, shape: tuple[int, ...]) -> Array:
+        """Ruido de proceso de un intervalo. Crece con la raíz del tiempo, no con el tiempo.
+
+        Es la escala de un paseo aleatorio: así, avanzar una hora de una vez o en seis tandas de
+        diez minutos deja la misma incertidumbre, que es lo mínimo exigible.
+        """
+        scale: Array = self.rng.normal(0.0, 1.0, shape) * self.noise * math.sqrt(dt_seconds / 3600)
+        return scale
+
     def forecast(self, inputs: Mapping[str, float], dt_seconds: float) -> None:
         """Avanza todo el conjunto y le añade el ruido de proceso declarado."""
         advanced = np.array(
             [self.driver.advance(tuple(member), inputs, dt_seconds) for member in self.members],
             dtype=np.float64,
         )
-        advanced += self.rng.normal(0.0, 1.0, advanced.shape) * self.noise
-        self.members = self._clip(advanced)
+        self.members = self._clip(advanced + self.perturbation(dt_seconds, advanced.shape))
 
     def assimilate(self, readings: Sequence[Reading]) -> Analysis:
         """Corrige el conjunto con las lecturas utilizables. Las demás se descartan y se dice cuáles."""

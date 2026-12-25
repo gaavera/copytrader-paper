@@ -303,3 +303,29 @@ Un 59 % menos de error, **y el filtro sigue yendo por detrás de la verdad**: es
 El estado analizado es una **estimación** (`Provenance.ESTIMATED`), no una medida, y así sale marcado.
 
 **Limitaciones declaradas:** con pocos miembros la covarianza se subestima y el filtro acaba ignorando las medidas, por eso la inflación es un parámetro explícito y se comprueba la dispersión; no hay localización, que haría falta con muchos más estados; y el ruido de proceso se declara, no se deduce: declararlo mal es la causa habitual de que un filtro no funcione.
+
+## 18. Predicción con incertidumbre
+
+En [`forecast.py`](../models/biosphere/models/forecast.py). El conjunto del filtro ya es una muestra de estados posibles: propagarlo hacia delante da una distribución, sin inventar ningún intervalo de confianza.
+
+Lo que importa no es dibujar la banda, es **comprobar que vale lo que dice**. Dos medidas:
+
+- **Cobertura**: fracción de veces que el valor verdadero cae dentro de la banda. Una banda del 80 % debería acertar el 80 %.
+- **CRPS**: error medio de la distribución completa, en las unidades de la variable. Se reduce al error absoluto cuando la predicción es una sola cifra, así que permite comparar un gemelo con banda contra uno sin ella.
+
+**Resultado medido** (36 casos, tres semillas, banda del 80 % a una hora vista sobre la biomasa):
+
+| Ruido declarado | Modelo | Cobertura | CRPS (g/L) | Anchura (g/L) |
+|---|---|---|---|---|
+| 1 %/h | acertado | 0,21 | 0,230 | 0,078 |
+| 6 %/h | acertado | 0,69 | 0,138 | 0,364 |
+| **10 %/h** | acertado | **0,90** | **0,134** | 0,599 |
+| 25 %/h | acertado | 0,98 | 0,234 | 1,636 |
+| 10 %/h | sesgado | 0,33 | 0,410 | 0,816 |
+| 25 %/h | sesgado | 0,67 | 0,441 | 2,293 |
+
+Con el modelo acertado existe un valor del ruido de proceso que **acierta la cobertura y minimiza el error a la vez**: declarar de menos engaña y declarar de más solo ensancha. Con el modelo sesgado no hay forma: ni al 25 % por hora se alcanza la cobertura prometida, y el CRPS no baja de 0,40. **Un sesgo del modelo no se arregla declarando más incertidumbre.**
+
+**Un detalle numérico con consecuencias.** El ruido de proceso se declara como tasa por hora y crece con la raíz del tiempo, como un paseo aleatorio. Sin eso, avanzar una hora de golpe o en seis tandas de diez minutos daría incertidumbres distintas, y el resultado dependería de un detalle de implementación en vez de del sistema.
+
+La predicción no modifica el gemelo: es una pregunta sobre el futuro, no un avance. Sale marcada como `Provenance.PREDICTED`, que no es ni una medida ni el estado estimado.

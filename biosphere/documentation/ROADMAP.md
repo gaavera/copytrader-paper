@@ -62,8 +62,8 @@ exista, y ficha con limitaciones.
 |---|---|---|
 | 4.1 | Descriptor declarativo: driver de sistema, sensores, actuadores y validación | **hecha** |
 | 4.2 | Asimilación de datos: filtro de Kalman de conjunto sobre el descriptor | **hecha** |
-| 4.3 | Predicción con incertidumbre y comparación real contra simulado por sistema | **siguiente** |
-| 4.4 | Contrato de pasarela de dispositivo, antes de que exista hardware | pendiente |
+| 4.3 | Predicción con incertidumbre y comprobación de su calibración | **hecha** |
+| 4.4 | Contrato de pasarela de dispositivo, antes de que exista hardware | **siguiente** |
 
 
 Generalizar lo que hoy hace el gemelo del invernadero: escenarios, comparación real contra simulado,

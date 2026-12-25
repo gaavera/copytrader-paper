@@ -45,3 +45,27 @@ uv run python -m biosphere.experiments.bioreactor_modes
 Veinticuatro quimiostatos hasta el estacionario. Con alimentación de 20 g/L, la dilución crítica
 teórica es 0,381 1/h y la mayor productividad de producto, 2,69 g/L·h con D = 0,141 1/h y un 87 % de
 conversión. Operar más rápido lava el cultivo; más despacio desaprovecha el reactor.
+
+## ¿Cuánta incertidumbre hay que declarar?
+
+```bash
+uv run python -m biosphere.experiments.forecast_calibration
+```
+
+Treinta y seis casos: seis valores de ruido de proceso, con el modelo acertado y con el modelo
+sesgado, tres semillas cada uno. Banda del 80 % a una hora vista, sobre la biomasa del fermentador.
+
+| ruido/h | sesgado | cobertura | CRPS g/L | anchura |
+|---|---|---|---|---|
+| 0,01 | no | 0,21 | 0,230 | 0,078 |
+| 0,06 | no | 0,69 | 0,138 | 0,364 |
+| **0,10** | no | **0,90** | **0,134** | 0,599 |
+| 0,25 | no | 0,98 | 0,234 | 1,636 |
+| 0,10 | sí | 0,33 | 0,410 | 0,816 |
+| 0,25 | sí | 0,67 | 0,441 | 2,293 |
+
+Dos lecturas. Con el modelo acertado hay un valor que acierta la cobertura prometida **y** minimiza
+el error de la distribución: declarar de menos engaña y declarar de más no mejora nada, solo ensancha.
+Con el modelo sesgado, en cambio, ni ensanchando hasta el 25 % por hora se llega a la cobertura
+prometida, y el CRPS no baja de 0,40: **un sesgo del modelo no se arregla declarando más
+incertidumbre**. Eso se arregla corrigiendo el modelo, que es otro trabajo (fase 7).
