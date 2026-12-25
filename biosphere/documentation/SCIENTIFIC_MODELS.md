@@ -196,3 +196,19 @@ Un reactor, tres modos: discontinuo ($F_{in}=F_{out}=0$), semicontinuo ($F_{in}>
 **Dos detalles que corrigen errores fáciles de cometer.** El mantenimiento se multiplica por la saturación de Monod: sin eso, el balance seguiría consumiendo sustrato inexistente y $S$ se volvería negativo. Y el paso máximo de integración depende del $k_La$ ($2/k_La$), porque la constante de tiempo del oxígeno es $1/k_La$: **cuanto mejor aireado está el reactor, más corto debe ser el paso**.
 
 Para fermentaciones largas se usa el integrador de paso variable, no RK4 fijo: el sistema es rígido. Un test comprueba que ambos coinciden.
+
+## 13. Componentes hidráulicos
+
+Piezas sueltas en [`hydraulics.py`](../models/biosphere/models/hydraulics.py), compartidas por los sistemas en lugar de repetidas dentro de cada uno.
+
+| Componente | Relación | Comprobación |
+|---|---|---|
+| Depósito | Balance con rebosadero y succión en vacío | Informa de lo rebosado y lo no servido en vez de perderlo |
+| Bomba **[A]** | $Q(H)=Q_{max}\sqrt{1-H/H_{max}}$, con semejanza: $Q\propto n$, $H\propto n^2$ | Caudal nulo en $H_{max}$; potencia $=\rho gQH/\eta$ |
+| Válvula **[E]** | $Q=K_v\,f(a)\sqrt{\Delta p}$, con apertura lineal o isoporcentual | Kv reproducido a 1 bar; caudal con la raíz de la presión |
+| Tubería **[E]** | Darcy-Weisbach con $f=64/Re$ (laminar) o Swamee-Jain (turbulento) | En laminar coincide con Hagen-Poiseuille hasta 1e-9; en liso, exponente 1,77 (Blasius predice 1,75) |
+| Punto de trabajo | Corte de la curva de la bomba con la del circuito, por bisección | El resultado está en las dos curvas a la vez |
+
+Ejemplo con bomba de 1,2 L/s y 20 m sobre 50 m de tubo de 25 mm: a 2 m de altura geométrica da 0,885 L/s (132 W) y a 15 m, 0,452 L/s (126 W). Subir la altura reduce el caudal, no la potencia: eso es lo que hace que una bomba mal elegida gaste casi lo mismo moviendo la mitad.
+
+**Qué no incluye:** golpe de ariete, transitorios de arranque, cavitación (NPSH), accesorios y codos, y fluidos distintos del agua a 20 °C.

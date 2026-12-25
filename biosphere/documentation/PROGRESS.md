@@ -12,6 +12,7 @@ sin construir y así se declara en la propia aplicación.
 | Área | Qué hay | Cómo se comprueba |
 |---|---|---|
 | Motor numérico (`models/dynamics.py`) | RK4 genérico con paso acotado, dominio de estados con unidades, registro de sistemas | `tests/test_dynamics.py`: regresión cifra a cifra, orden 4 verificado, fichas incompletas rechazadas |
+| Hidráulica (`models/hydraulics.py`) | Depósito con rebose, bomba con su curva, válvula Kv, tubería y punto de trabajo | `tests/test_hydraulics.py`: Hagen-Poiseuille, semejanza, Blasius |
 | Biorreactor (`models/bioreactor.py`) | Discontinuo, semicontinuo y continuo con oxígeno disuelto | `tests/test_bioreactor.py`: quimiostato analítico, lavado, balances |
 | Cinética y oxígeno (`models/kinetics.py`) | Monod, Michaelis-Menten, inhibiciones, temperatura, rendimientos, saturación y kLa | `tests/test_kinetics.py`: máximos, límites y pendientes analíticos |
 | Experimentos (`experiments/`) | Barridos en paralelo con procedencia guardada en CSV y JSON | `tests/test_experiments.py`; ejemplo ejecutable comprobado a mano |
@@ -27,7 +28,7 @@ sin construir y así se declara en la propia aplicación.
 | Interfaz (`frontend/`) | Diez secciones conectadas a la API real | Verificada a mano con capturas en escritorio, tableta y móvil |
 | Infraestructura | `docker compose up` con db, migraciones, api, motor y web | Probado de extremo a extremo |
 
-**Cifras actuales:** 157 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
+**Cifras actuales:** 173 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
 diseño con balances cerrados a error de redondeo.
 
 ## 2. Qué parece existir pero no es lo que aparenta
@@ -83,9 +84,9 @@ estorben, no errores.
 
 ## 5. Siguiente tarea concreta
 
-**Subfase 3.3 — Componentes hidráulicos.** Depósitos, bombas y válvulas como piezas reutilizables
-por el invernadero, el biorreactor y el futuro tratamiento de aguas, en lugar de repetir el depósito
-dentro de cada sistema.
+**Subfase 3.4 — Tratamiento biológico de aguas.** Reactor de mezcla completa y fangos activos
+simplificado con recirculación y edad del fango, reutilizando la cinética y los componentes
+hidráulicos. Criterio de salida: balance de DQO cerrado y edad del fango coherente con el purgado.
 
 ## 6. Registro de avance
 
@@ -98,3 +99,4 @@ dentro de cada sistema.
 | 2026-12 | 2.3 métodos numéricos | `numerics.py`: sistemas rígidos, estado estacionario con estabilidad y sensibilidad; 140 tests |
 | 2026-12 | 2.4 experimentos | Paquete `experiments/` y barrido de ejemplo: 36 casos en 10,6 s; fase 2 completa; 144 tests |
 | 2026-12 | 3.2 biorreactor | Segundo sistema del motor: tres modos, oxígeno y estado estacionario analítico verificado; 157 tests |
+| 2026-12 | 3.3 hidráulica | Depósitos, bombas, válvulas, tuberías y punto de trabajo; laminar verificado contra Hagen-Poiseuille; 173 tests |

@@ -26,7 +26,7 @@ curso.
 | Química I y II | pH, conductividad eléctrica, disoluciones nutritivas | Equilibrios ácido-base y especiación |
 | Biología vegetal | Transpiración, fotosíntesis, crecimiento | Fenología y reparto de biomasa |
 | Estadística | Ruido de instrumentos, control de calidad | Diseño de experimentos y modelos mixtos |
-| Hidráulica | Riego, drenaje, depósito | Pérdidas de carga, bombas |
+| Hidráulica | Riego, drenaje, depósito; **componentes construidos**: bombas, válvulas, tuberías y punto de trabajo | Transitorios, cavitación, redes |
 | Sistemas y componentes energéticos | Consumos de calefacción, lámparas y ventilación | Rendimiento de equipos, bomba de calor |
 | Transferencia de calor | Pérdidas por cubierta, calor latente y sensible | Camisas de reactor, intercambiadores |
 | Transferencia de materia | Vapor de agua y CO₂ entre aire y cultivo; kLa y oxígeno en el biorreactor | Correlaciones de escalado |
