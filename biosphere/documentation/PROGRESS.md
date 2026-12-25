@@ -21,6 +21,7 @@ sin construir y así se declara en la propia aplicación.
 | Métodos numéricos (`models/numerics.py`) | Sistemas rígidos, estado estacionario y sensibilidad | `tests/test_numerics.py`: problemas con solución exacta |
 | Modelo de invernadero (`models/greenhouse.py`) | 9 estados: aire, vapor, CO2, sustrato, agua, sales, pH, biomasa y depósito | `tests/test_models.py`: cierre de balances, convergencia, signos de respuesta |
 | Invernadero virtual (`simulation/plant.py`) | Instrumentos con ruido, deriva y averías programables | Usado por el motor y por los tests de extremo a extremo |
+| Pasarela de dispositivo (`iot/gateway.py`) | Contrato y guardián: caducidad, enlace, confirmación, parada, modo hardware bloqueado | `tests/test_gateway.py`: diez reglas, con pasarela simulada |
 | Predicción (`models/forecast.py`) | Bandas del conjunto con comprobación de cobertura y CRPS | `tests/test_forecast.py`: banda honesta y detección de la que no lo es |
 | Asimilación (`models/assimilation.py`) | Filtro de conjunto independiente del sistema, con rechazo de lecturas inservibles | `tests/test_assimilation.py`: mejora medida frente a simular a ciegas |
 | Descriptor de gemelo (`models/twin.py`) | Sistema, sensores, actuadores y constantes en YAML, validados contra el sistema real | `tests/test_twin.py`: dos sistemas, errores de unidad y de recorrido |
@@ -33,7 +34,7 @@ sin construir y así se declara en la propia aplicación.
 | Interfaz (`frontend/`) | Diez secciones conectadas a la API real | Verificada a mano con capturas en escritorio, tableta y móvil |
 | Infraestructura | `docker compose up` con db, migraciones, api, motor y web | Probado de extremo a extremo |
 
-**Cifras actuales:** 252 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
+**Cifras actuales:** 262 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
 diseño con balances cerrados a error de redondeo.
 
 ## 2. Qué parece existir pero no es lo que aparenta
@@ -55,7 +56,7 @@ Esta sección existe para que nadie se engañe leyendo la interfaz.
 
 | # | Problema | Riesgo | Propuesta |
 |---|---|---|---|
-| 1 | `iot/` solo contiene control de calidad: no hay abstracción de pasarela de dispositivo. El motor habla directamente con el invernadero virtual | Al añadir hardware habría que modificar el motor | Introducir el contrato `DeviceGateway` **antes** de la fase de hardware, no durante |
+| 1 | ~~`iot/` solo contiene control de calidad: no hay abstracción de pasarela~~ **resuelto en la 4.4**: el contrato y el guardián existen y están probados. Queda que el motor los use, que es la 5.1 | Al añadir hardware habría que modificar el motor | Hecho: contrato introducido antes de la fase de hardware |
 | 2 | `backend/engine.py` tiene 661 líneas y mezcla ciclo, alertas, contabilidad y persistencia | Difícil de extender a varios tipos de sistema | Separar en ciclo, alertas y contabilidad al empezar la fase 4 |
 | 3 | `backend/app.py` tiene 1104 líneas con todos los esquemas y rutas | Crecerá con cada módulo nuevo | Dividir por áreas (sesión, instalación, operación, modelos) |
 | 4 | El frontend no tiene tests automáticos | Una regresión visual o de flujo solo se detecta a ojo | Añadir pruebas de extremo a extremo (Playwright) en la fase de validación, y antes si el frontend crece |
@@ -74,7 +75,7 @@ estorben, no errores.
 | 1. Arquitectura e infraestructura | **Completa** |
 | 2. Motor científico y matemático | **Parcial**: integrador genérico, balances y transferencia de calor y masa del invernadero hechos; cinética y transferencia de oxígeno y métodos numéricos hechos; falta el paquete de experimentos |
 | 3. Simulación de sistemas biológicos | **Completa**: invernadero, biorreactor, hidráulica, aguas e instrumentos virtuales |
-| 4. Gemelo digital universal | **Parcial**: descriptor, asimilación y predicción hechos; falta el contrato de pasarela (4.4) |
+| 4. Gemelo digital universal | **Completa**: descriptor, asimilación, predicción y contrato de pasarela |
 | 5. Bioinstrumentación y hardware | Pendiente, bloqueado a propósito |
 | 6. Laboratorio experimental | Pendiente |
 | 7. IA y aprendizaje automático | Pendiente; hoy solo hay reglas declaradas como tales |
@@ -89,10 +90,11 @@ estorben, no errores.
 
 ## 5. Siguiente tarea concreta
 
-**Subfase 4.4 — Contrato de pasarela de dispositivo.** Es deuda técnica declarada desde la primera
-auditoría: `iot/` no tiene un contrato `DeviceGateway`. Se define **antes** de que exista hardware,
-para que la fase 5 implemente una interfaz ya probada contra una pasarela simulada, y para que el
-modo `hardware` siga bloqueado por construcción y no por una comprobación suelta.
+**Subfase 5.1 — Encaminar el motor por la pasarela.** El motor acciona hoy el invernadero virtual
+directamente; debe hacerlo a través del guardián, también en modo simulado, para que el camino que
+se usará con hardware sea el único camino y esté probado desde el primer día. Criterio de salida:
+ninguna orden llega al invernadero virtual sin pasar por el guardián, y las órdenes rechazadas
+aparecen en la aplicación con su motivo.
 
 ## 6. Registro de avance
 
@@ -111,3 +113,4 @@ modo `hardware` siga bloqueado por construcción y no por una comprobación suel
 | 2026-12 | 4.1 descriptor | Gemelo declarativo con driver, sensores y actuadores validados; dos sistemas sobre el mismo código; paso del biorreactor corregido; 231 tests |
 | 2026-12 | 4.2 asimilación | Filtro de Kalman de conjunto sobre el descriptor: 59 % menos de error con el modelo sesgado; lecturas inservibles rechazadas; 243 tests |
 | 2026-12 | 4.3 predicción | Bandas del conjunto, cobertura y CRPS; medido que un sesgo no se arregla ensanchando la banda; 252 tests |
+| 2026-12 | 4.4 pasarela | Contrato de dispositivo con autorización por tipo, confirmación y parada de emergencia; modo hardware bloqueado por construcción; **fase 4 cerrada**; 262 tests |

@@ -63,7 +63,7 @@ exista, y ficha con limitaciones.
 | 4.1 | Descriptor declarativo: driver de sistema, sensores, actuadores y validación | **hecha** |
 | 4.2 | Asimilación de datos: filtro de Kalman de conjunto sobre el descriptor | **hecha** |
 | 4.3 | Predicción con incertidumbre y comprobación de su calibración | **hecha** |
-| 4.4 | Contrato de pasarela de dispositivo, antes de que exista hardware | **siguiente** |
+| 4.4 | Contrato de pasarela de dispositivo, antes de que exista hardware | **hecha: cierra la fase 4** |
 
 
 Generalizar lo que hoy hace el gemelo del invernadero: escenarios, comparación real contra simulado,
@@ -73,6 +73,14 @@ Depende de 3.2 como segundo sistema de prueba: un «gemelo universal» con un so
 puede verificar.
 
 ### Fase 5 — Bioinstrumentación, IoT y hardware
+
+| Subfase | Contenido | Estado |
+|---|---|---|
+| 5.1 | Encaminar el motor por la pasarela, también en modo simulado | **siguiente** |
+| 5.2 | Adaptador MQTT y cadena de señal | pendiente |
+| 5.3 | Calibración y mantenimiento de instrumentos | pendiente |
+| 5.4 | ESP32 y Raspberry Pi; paso a modo hardware con parada física | pendiente |
+
 
 Contrato de pasarela de dispositivo, MQTT, ESP32 y Raspberry Pi, calibración, cadena de señal,
 bombas peristálticas y electroválvulas, y el paso a modo `hardware` con parada de emergencia física.

@@ -218,3 +218,35 @@ permanente de instalación simulada.
 | Confundir simulación y realidad | Decisiones peligrosas | Apartados 6 y 7 |
 | Alcance muy grande | Fases a medias | Criterio de salida ejecutable por fase |
 | Satélite | Un píxel de 10 m no resuelve un invernadero de 200 m², y la cubierta altera la señal | Módulo opcional para el entorno, no para el cultivo interior |
+
+## Contrato de pasarela de dispositivo
+
+En [`iot/gateway.py`](../iot/biosphere/iot/gateway.py), con una pasarela simulada al lado en [`iot/simulated.py`](../iot/biosphere/iot/simulated.py), escrito antes de que exista hardware para
+que la fase 5 implemente una interfaz ya probada y no una inventada con la placa delante.
+
+**La regla que da forma al módulo:** `apply` no acepta una orden, acepta una `AuthorisedCommand`, y
+ese tipo solo lo puede construir el guardián. Quien tenga una orden en la mano no puede mandarla a
+un equipo: le falta el tipo. «Ninguna orden llega a un dispositivo sin validar» deja de ser una
+norma que recordar y pasa a ser algo que el programa no sabe hacer.
+
+| Capa | Qué sabe | Qué comprueba |
+|---|---|---|
+| Supervisor (`automation/safety.py`) | El proceso | Interbloqueos, límites de riego, incompatibilidades |
+| Guardián (`iot/gateway.py`) | El dispositivo | Caducidad, enlace vivo, tiempo mínimo entre órdenes, confirmación, parada |
+
+La segunda capa no se fía de la primera a propósito: una pasarela que confía en quien la llama
+falla el día que alguien escribe otro programa que la llama.
+
+Lo que el guardián rechaza: órdenes caducadas o fechadas en el futuro, enlace caído, equipo en
+parada, órdenes que no sean la posición segura cuando el enlace no confirma estado, y cambios de
+estado antes del tiempo mínimo del equipo. Los equipos que no modulan reciben 0 o 1, nunca un valor
+intermedio interpretado por cada pasarela a su manera. Una orden aceptada **no** está ejecutada
+hasta que el equipo lo confirma; las que no confirman a tiempo salen en `overdue()` y quien llama
+debe llevarlas a posición segura.
+
+**El modo hardware sigue bloqueado por construcción:** el guardián en modo `hardware` no se
+construye sin las tres condiciones de la especificación (confirmación de estado por el dispositivo,
+parada de emergencia física y activación explícita de un administrador), y dice cuáles faltan.
+
+**Lo que todavía no está:** el motor acciona hoy el invernadero virtual directamente, sin pasar por
+la pasarela. Encaminarlo es la subfase 5.1.
