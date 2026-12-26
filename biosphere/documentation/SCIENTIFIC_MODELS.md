@@ -614,3 +614,54 @@ se reproducen con `biosphere.experiments.setpoint_search`.
 **Lo que esta pieza no hace.** No decide nada: propone consignas, y aplicarlas sigue pasando por el
 control con autorización y por el supervisor de seguridad. Y optimiza sobre el modelo, así que
 hereda sus límites: lo que el modelo no sabe —una plaga, una puerta abierta— no entra en la cuenta.
+
+## 28. La cámara como sensor: cobertura y área foliar
+
+De una foto cenital se puede sacar la **fracción de suelo cubierta por hoja**, contando píxeles, y de
+ahí un índice de área foliar invirtiendo la ley de extinción de la luz en el dosel. Los dos pasos
+tienen una forma característica de fallar, y las dos se midieron antes de enseñar ningún número.
+
+**El índice de exceso de verde** se calcula sobre cromaticidad —2g − r − b con r+g+b = 1 en cada
+píxel—, y eso lo hace insensible a la intensidad: una sombra multiplica los tres canales por lo
+mismo y se cancela. Medido, una banda de sombra al 45 % deja la cobertura igual. Lo que no sobrevive
+es la saturación: con un canal al tope deja de haber proporción que cancelar.
+
+**Tres formas de fallar, todas con un número creíble.** Sobre la misma imagen de cobertura real
+0,507:
+
+| Fallo | Cobertura medida | Desvío | ¿Se detecta en la imagen? |
+|---|---|---|---|
+| Algas en el sustrato (5 % de la imagen) | 0,552 | +9 % | **No** |
+| Desenfoque (sigma 6) | 0,648 | +28 % | Sí, por la nitidez |
+| Sol directo saturando (×4) | 0,578 | +14 % | Sí, por los píxeles al tope |
+
+El alga es el peor caso justamente porque no deja huella: es verde y no es cultivo, y distinguirla
+exige saber qué hay en el sustrato, no mirar mejor la foto. Está declarado y tiene su test.
+
+**De cobertura a área foliar.** La luz decae exponencialmente con el área foliar que atraviesa,
+I = I₀·e^(−k·L) [MONSI-1953]; desde arriba, la fracción de suelo visible es esa transmisión, así que
+L = −ln(1 − cobertura) / k, con k ≈ 0,7 para hoja ancha. Invertir una exponencial amplifica el error
+por 1/(k·(1 − cobertura)):
+
+| Cobertura | Índice | Lo que mueve un error de 0,01 |
+|---|---|---|
+| 0,30 | 0,51 | 0,020 |
+| 0,60 | 1,31 | 0,036 |
+| 0,80 | 2,30 | 0,071 |
+| 0,90 | 3,29 | 0,143 |
+| 0,95 | — | 0,286 |
+| 0,98 | — | 0,714 |
+
+Por encima del 94 % no se publica número, y esa es la mala noticia de la técnica: **la cámara
+cenital se queda ciega justo cuando el cultivo está en su mejor momento**.
+
+**La incertidumbre sale del umbral.** El número que separa hoja de suelo lo elige una persona, y
+moverlo mueve el resultado: de 0,591 a 0,506 entre los extremos razonables. Un parámetro arbitrario
+no produce un error, produce incertidumbre, así que la cobertura se vuelve a medir con el umbral
+desplazado y la diferencia se publica junto al valor.
+
+**Nada de esto se ha probado con una sola fotografía real.** Las cifras salen de imágenes sintéticas
+con la cobertura conocida por construcción. Medir si el algoritmo la recupera es una comprobación
+legítima **del algoritmo**: la pregunta es si cuenta bien lo que hay en la imagen, no si la imagen se
+parece a un invernadero, que no se parece. La calibración de verdad es destructiva: cortar, medir el
+área foliar con un planímetro y comparar.

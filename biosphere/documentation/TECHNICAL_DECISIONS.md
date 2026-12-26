@@ -452,3 +452,41 @@ controlador predictivo resuelve esta misma optimización **en cada paso de contr
 como restricción, y eso solo tiene sentido cuando el modelo acierta a ese horizonte. La 7.1 midió
 que a 24 h el modelo aprendido es un 17 % peor que repetir la lectura de ayer. Mientras eso siga así,
 un controlador predictivo optimizaría sobre una predicción que no se sostiene.
+
+## D-41 · Visión: se construye la cadena de medida, no un clasificador
+
+El plan ponía aquí visión artificial, «biomasa y área foliar antes que enfermedades». Ese orden es
+deliberado y se respeta: una enfermedad mal diagnosticada por una foto hace más daño que no
+diagnosticarla, y un clasificador de enfermedades entrenado con imágenes sintéticas aprendería a
+reconocer el generador. Lo mismo que pasó con la cosecha en la 7.3.
+
+Lo que sí se puede construir y validar sin una cámara es la **cadena de medida**: de píxeles a
+cobertura, y de cobertura a área foliar. Generar imágenes con la cobertura conocida por construcción
+y comprobar si el algoritmo la recupera es una comprobación legítima del algoritmo —la pregunta es si
+cuenta bien lo que hay en la imagen—, y la segunda mitad, la inversión de la ley de extinción, es
+física que no depende de ninguna imagen.
+
+**Tres decisiones que salieron de medir.**
+
+*El techo del índice de área foliar no es una advertencia, es un `None`.* Por encima del 94 % de
+cobertura la inversión amplifica tanto que la cifra hablaría del umbral de segmentación y no del
+cultivo. Documentarlo y devolver el número igualmente sería confiar en que alguien lea la
+documentación en el momento justo.
+
+*La incertidumbre sale del parámetro que nadie puede justificar.* El umbral que separa hoja de suelo
+es arbitrario y mueve el resultado un 17 % entre extremos razonables. En vez de elegir uno y callar,
+se mide con el umbral desplazado y la diferencia se publica como incertidumbre.
+
+*Un umbral puesto a ojo no detecta nada.* El aviso de desenfoque se escribió con un valor inventado
+y no saltaba con una imagen que sobreestimaba la cobertura un 28 %. Midiendo: las fotos nítidas dan
+entre 0,079 y 0,097 de gradiente medio, y basta un desenfoque de un píxel para bajar a 0,023. El
+umbral quedó en 0,05, y **depende de la cámara**: cuenta bordes por píxel, así que hay que
+recalibrarlo con fotos nítidas de la instalación.
+
+**Lo que no cubre, y está en un test para que nadie lo suponga.** Un alga en el sustrato sube la
+cobertura un 9 % y no deja ninguna huella en la imagen. Los avisos detectan lo que se puede ver en
+la foto; lo que exige saber qué hay en el sustrato, no.
+
+**Qué haría falta para que esto entrase en la aplicación.** Una cámara, y una calibración destructiva
+contra planímetro para saber el error de verdad. Hasta entonces no hay endpoint ni pantalla: la
+pieza existe, está medida en lo que se puede medir, y lo dice.

@@ -172,3 +172,22 @@ El porqué está en SCIENTIFIC_MODELS.md, apartado 27, y la decisión en TECHNIC
 ```bash
 uv run python -m biosphere.experiments.setpoint_search   # unos 4 min
 ```
+
+## ¿Qué puede medir una cámara cenital, y dónde deja de poder?
+
+`canopy_camera.py` genera doseles con la cobertura conocida por construcción y comprueba si el
+algoritmo la recupera. Mide el algoritmo, no una instalación: **no se ha probado con una sola
+fotografía real**.
+
+Lo interesante es dónde falla, porque las tres formas de fallar dan un número creíble: un alga en el
+sustrato (+9 %, y no se detecta en la imagen), el desenfoque (+28 %) y el sol directo saturando
+(+14 %). Y el límite que no depende del algoritmo: invertir la exponencial de la ley de extinción
+amplifica el error por 1/(k·(1−cobertura)), así que por encima del 94 % de cobertura no se publica
+índice de área foliar. La cámara cenital se queda ciega justo cuando el cultivo está en su mejor
+momento.
+
+El porqué está en SCIENTIFIC_MODELS.md, apartado 28, y la decisión en TECHNICAL_DECISIONS.md, D-41.
+
+```bash
+uv run python -m biosphere.experiments.canopy_camera
+```

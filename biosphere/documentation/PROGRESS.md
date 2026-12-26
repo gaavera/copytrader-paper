@@ -38,7 +38,7 @@ sin construir y así se declara en la propia aplicación.
 | Interfaz (`frontend/`) | Diez secciones conectadas a la API real | Verificada a mano con capturas en escritorio, tableta y móvil |
 | Infraestructura | `docker compose up` con db, migraciones, api, motor y web | Probado de extremo a extremo |
 
-**Cifras actuales:** 461 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
+**Cifras actuales:** 477 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
 diseño con balances cerrados a error de redondeo.
 
 ## 2. Qué parece existir pero no es lo que aparenta
@@ -94,21 +94,18 @@ estorben, no errores.
 
 ## 5. Siguiente tarea concreta
 
-**Subfase 7.6 — visión artificial como un sensor más.** El orden del plan es deliberado: biomasa y
-área foliar antes que enfermedades, porque una enfermedad mal diagnosticada por una foto hace más
-daño que no diagnosticarla. Y antes de nada hay que decidir de dónde salen las imágenes, porque no
-hay cámara: con imágenes sintéticas se mediría el generador, igual que pasó con la cosecha en la 7.3.
+**La fase 7 está terminada.** Lo que queda de ella no se puede hacer sin datos o sin hardware, y
+está dicho en cada sitio: predictor de cosecha (7.3), control predictivo (7.5) y visión en la
+aplicación (7.6).
 
-**Lo que no tiene interfaz todavía**, y está declarado: la cola de trabajos (6.3), la vigilancia de
-sensores (7.2), el texto explicado (7.4) y el historial de la búsqueda fina (7.5) tienen endpoint o
-resultado en la cola, pero no pantalla. La vigilancia tampoco está enganchada al motor.
+**Lo siguiente que de verdad falta es la interfaz.** Cuatro piezas de las fases 6 y 7 tienen endpoint
+o resultado en la cola y ninguna pantalla: la cola de trabajos (6.3), la vigilancia de sensores
+(7.2), el texto explicado (7.4) y el historial de la búsqueda fina (7.5). Y el frontend sigue sin un
+solo test, que es la deuda más grande del proyecto.
 
-**De la 7.3 no se publica predictor** y **de la 7.5 no se publica control predictivo**: el primero
-porque con datos simulados el error mediría el simulador; el segundo porque optimizaría sobre una
-predicción que la 7.1 midió como peor que repetir la lectura de ayer a 24 h vista.
-
-**No hay ningún modelo de lenguaje enchufado.** La 7.4 construye la puerta por la que tendría que
-pasar, no el redactor.
+**Lo que está construido y no enganchado:** la vigilancia de sensores vive en un experimento que se
+ejecuta a mano. Engancharla al motor exige decidir antes qué se hace con una alarma, y eso toca al
+supervisor de seguridad, no al ML.
 
 **Pendiente de la 6.3, declarado:** la cola no tiene interfaz. Se encola y se consulta por la API, y
 el frontend todavía no la muestra. No se ha hecho una pantalla porque no habría nada que enseñar
@@ -148,6 +145,7 @@ seguridad y la capa de proyección.
 | 2026-12 | 5.4 Equipo | Agente de la placa con interbloqueos propios probado contra mosquitto; firmware ESP32 escrito y declarado sin probar; 300 tests |
 | 2026-12 | 6.1 Diseño | Bloques al azar, unidad experimental frente a submuestra y diferencia detectable con la t no central; 311 tests |
 | 2026-12 | Revisión de 5.2-5.4 | La parada llega al agente real, latido, reconexión, perro guardián por separado y rearme; 321 tests |
+| 2026-12 | 7.6 Cámara de dosel | Cadena de medida de píxeles a área foliar, con la incertidumbre sacada del umbral arbitrario y un techo duro al 94 % de cobertura; sin cámara, no entra en la aplicación |
 | 2026-12 | 7.5 Búsqueda de consignas | La rejilla no miraba la ventilación, que pesa quince veces más que el riego; afinarla no sirve porque el óptimo cae entre los nodos; guiarse llega con 12 simulaciones a donde el azar llega con 40 |
 | 2026-12 | 7.4 Textos auditados | Ningún texto puede afirmar una cifra sin respaldo ni dar una orden; endpoint de explicación con cada cifra atada a su hecho y su origen |
 | 2026-12 | 7.3 Anuncio de cosecha | Procedimiento de evaluación con reparto por temporada entera: 26 % de error escondido si se reparte mal; sin predictor en la aplicación, por honradez con los datos simulados |

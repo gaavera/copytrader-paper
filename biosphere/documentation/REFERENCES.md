@@ -17,6 +17,7 @@
 - **[MONTEITH-1977]** Monteith, J. L. (1977). Climate and the efficiency of crop production in Britain. *Phil. Trans. R. Soc. B*, 281, 277-294. doi:10.1098/rstb.1977.0140. *Existencia*.
 - **[MAGAREY-2005]** Magarey, R. D., Sutton, T. B., Thayer, C. L. (2005). A simple generic infection model for foliar fungal plant pathogens. *Phytopathology*, 95, 92-100. *Existencia*.
 - **[THIMIJAN-1983]** Thimijan, R. W., Heins, R. D. (1983). Photometric, radiometric, and quantum light units of measure. *HortScience*, 18(6), 818-822. *Valor* (54 y 83 lux por µmol/m²/s), calculado desde una tabla que lo cita.
+- **[MONSI-1953]** Monsi, M., Saeki, T. (1953). Über den Lichtfaktor in den Pflanzengesellschaften und seine Bedeutung für die Stoffproduktion. *Japanese Journal of Botany*. Traducción inglesa con comentario: *Annals of Botany* (2005), 95, 549-567. [Reimpresión](https://pmc.ncbi.nlm.nih.gov/articles/PMC4246799). *Valor* (k ≈ 0,7-1 para dosel de hoja ancha), de extractos. **El volumen y las páginas del original de 1953 no se han verificado**: la búsqueda solo confirmó autores, título, año y la reimpresión.
 - **[LIU-2008]** Liu, F. T., Ting, K. M., Zhou, Z.-H. (2008). Isolation Forest. *IEEE ICDM*, 413-422. doi:10.1109/ICDM.2008.17. *Existencia*.
 
 ## Parámetros agronómicos

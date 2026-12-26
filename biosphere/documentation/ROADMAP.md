@@ -108,7 +108,7 @@ escenarios con cola de trabajos.
 | 7.3 | Predicción de cosecha y de estrés, con datos reales cuando los haya | **hecha** (el procedimiento; el predictor espera datos reales) |
 | 7.4 | Explicaciones auditadas: ningún texto afirma una cifra sin respaldo ni da una orden | **hecha** |
 | 7.5 | Búsqueda guiada de consignas | **hecha** (el control predictivo espera a que el modelo acierte a su horizonte) |
-| 7.6 | Visión artificial como un sensor más: biomasa y área foliar antes que enfermedades | **siguiente** |
+| 7.6 | Visión artificial como un sensor más: biomasa y área foliar antes que enfermedades | **hecha** (la cadena de medida; sin cámara no hay pantalla) |
 
 La 7.4 no era esta: el orden original ponía aquí la optimización bayesiana. Se adelantó la pieza de
 explicaciones porque la regla que impone —ningún texto afirma una cifra que no salga de una lectura o
