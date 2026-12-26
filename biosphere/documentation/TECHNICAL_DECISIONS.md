@@ -526,3 +526,37 @@ elección original era correcta, y ahora hay un test que lo fija para que nadie 
 **Lo que sigue sin test.** El arreglo de la carrera del sondeo no lo cubre ninguna prueba: es un hook
 de React y probarlo exige montarlo. Y las once pantallas siguen sin tocar. Las dos cosas van juntas
 en la siguiente tanda, con el navegador contra la aplicación de verdad.
+
+## D-43 · Las pantallas, en un navegador de verdad, y un test que casi no probaba nada
+
+Las once pantallas no tenían ninguna prueba. Ahora hay trece, con Chromium contra la API de verdad,
+y no comprueban que «la página carga», que no dice nada. Comprueban tres cosas:
+
+- **Que ninguna pantalla revienta al dibujarse.** Cualquier error de consola o excepción de React
+  hace fallar el test, en las once.
+- **Que ninguna enseña un hueco de datos disfrazado de valor.** La lista de prohibidos es
+  `undefined`, `NaN`, `Invalid Date`, `[object Object]`, `— %` y `−—`: los mismos defectos de D-42,
+  vistos desde el otro lado, por si vuelven por otro camino.
+- **Que sin sesión no se ve nada**, pantalla por pantalla, y que una contraseña equivocada lo dice.
+
+**Un defecto encontrado al escribirlos.** Los campos del formulario de acceso no tenían atributo
+`name`, lo que estropea el autorrellenado y los gestores de contraseñas. Se añadió. Los tests buscan
+los campos **por su etiqueta** y no por el selector, así que si un campo deja de ser alcanzable por
+su nombre visible —que es un problema de accesibilidad real— la prueba se entera.
+
+**Y un error propio, del tipo peor.** El test de la carrera del sondeo, que es justo lo que D-42
+dejó sin cubrir, pasaba. También pasaba **con el arreglo quitado**: no probaba nada. El motivo es
+que el sondeo vuelve a pedir a los diez segundos, y esa tercera respuesta corregía el estado un
+instante antes de que el test mirase la pantalla. Se arregló dejando sin contestar de la tercera
+petición en adelante y mirando en el segundo ocho, entre que vuelve la vieja y nada más la tapa.
+Comprobado en los dos sentidos: **falla sin el arreglo y pasa con él**, que es la única forma de
+saber que una prueba sirve para algo.
+
+Esto vale como aviso general: una prueba en verde no demuestra nada hasta que se la ha visto fallar
+por el motivo que dice vigilar.
+
+**Playwright y su navegador vienen con la máquina**, no se instalan aquí; se declaran en
+`devDependencies` porque el test los necesita, y se cargan con `createRequire` porque Node los
+encuentra por la vía de CommonJS y no por la de módulos. Los tests de lógica (`npm test`) no
+necesitan nada y corren siempre; los de pantalla (`npm run test:e2e`) necesitan la aplicación
+levantada, y si no responde lo dicen en vez de fingir que pasan.

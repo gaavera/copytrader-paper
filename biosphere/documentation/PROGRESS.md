@@ -102,10 +102,14 @@ aplicación (7.6).
 o resultado en la cola y ninguna pantalla: la cola de trabajos (6.3), la vigilancia de sensores
 (7.2), el texto explicado (7.4) y el historial de la búsqueda fina (7.5).
 
-**El frontend ya tiene tests, pero solo de su lógica.** 23 pruebas con `npm test` sobre el formato de
-cifras y el cliente de la API, donde salieron seis defectos (D-42). **Las once pantallas siguen sin
-una sola prueba**, y tampoco la hay del arreglo de la carrera del sondeo, porque es un hook y exige
-montarlo. Eso va en la siguiente tanda, con el navegador contra la aplicación de verdad.
+**El frontend ya tiene tests.** 23 de lógica con `npm test`, que no necesitan nada, y 13 de pantalla
+con `npm run test:e2e`, que necesitan la aplicación levantada y usan el Chromium de la máquina.
+Entre unos y otros salieron siete defectos (D-42 y D-43), y un test que pasaba sin probar nada.
+
+**Lo que las pruebas de pantalla no cubren todavía:** solo comprueban que cada pantalla se dibuja
+entera y sin huecos disfrazados. No tocan ningún formulario salvo el de acceso, así que **crear un
+ciclo, aprobar una orden o cambiar una consigna no tienen prueba de extremo a extremo**. Las órdenes
+sobre el invernadero son lo que más vigilancia merece, y es lo siguiente.
 
 **Lo que está construido y no enganchado:** la vigilancia de sensores vive en un experimento que se
 ejecuta a mano. Engancharla al motor exige decidir antes qué se hace con una alarma, y eso toca al
@@ -149,6 +153,7 @@ seguridad y la capa de proyección.
 | 2026-12 | 5.4 Equipo | Agente de la placa con interbloqueos propios probado contra mosquitto; firmware ESP32 escrito y declarado sin probar; 300 tests |
 | 2026-12 | 6.1 Diseño | Bloques al azar, unidad experimental frente a submuestra y diferencia detectable con la t no central; 311 tests |
 | 2026-12 | Revisión de 5.2-5.4 | La parada llega al agente real, latido, reconexión, perro guardián por separado y rearme; 321 tests |
+| 2026-12 | Pantallas en navegador | Las once pantallas probadas con Chromium contra la API real; un defecto de accesibilidad en el formulario de acceso y un test propio que no probaba nada |
 | 2026-12 | Tests del frontend | Primeras 23 pruebas de la interfaz, sin dependencias nuevas; seis defectos encontrados y corregidos, entre ellos una carrera del sondeo que dejaba datos viejos en pantalla |
 | 2026-12 | 7.6 Cámara de dosel | Cadena de medida de píxeles a área foliar, con la incertidumbre sacada del umbral arbitrario y un techo duro al 94 % de cobertura; sin cámara, no entra en la aplicación |
 | 2026-12 | 7.5 Búsqueda de consignas | La rejilla no miraba la ventilación, que pesa quince veces más que el riego; afinarla no sirve porque el óptimo cae entre los nodos; guiarse llega con 12 simulaciones a donde el azar llega con 40 |

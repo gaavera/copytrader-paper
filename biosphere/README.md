@@ -51,6 +51,15 @@ uv run mypy core models simulation iot automation database backend
 uv run python documentation/validacion/comprobacion_diseno.py
 ```
 
+La interfaz tiene dos baterías. La de su lógica no necesita nada; la de las pantallas necesita la
+aplicación levantada y un Chromium en la máquina, y si no responde lo dice en vez de fingir que pasa:
+
+```bash
+cd frontend
+npm test          # formato de cifras y cliente de la API
+npm run test:e2e  # las once pantallas, en un navegador de verdad
+```
+
 Los tests del enlace MQTT levantan un intermediario de verdad en un puerto libre. Sin él se saltan,
 y lo dicen:
 

@@ -38,6 +38,7 @@ export default function SignIn() {
             <span className="label">Usuario</span>
             <input
               className="field mt-1 w-full"
+              name="username"
               value={username}
               autoComplete="username"
               autoFocus
@@ -49,6 +50,7 @@ export default function SignIn() {
             <span className="label">Contraseña</span>
             <input
               className="field mt-1 w-full"
+              name="password"
               type="password"
               value={password}
               autoComplete="current-password"
