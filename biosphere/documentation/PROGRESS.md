@@ -38,7 +38,7 @@ sin construir y así se declara en la propia aplicación.
 | Interfaz (`frontend/`) | Diez secciones conectadas a la API real | Verificada a mano con capturas en escritorio, tableta y móvil |
 | Infraestructura | `docker compose up` con db, migraciones, api, motor y web | Probado de extremo a extremo |
 
-**Cifras actuales:** 443 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
+**Cifras actuales:** 461 tests en verde, ruff y mypy estricto limpios, comprobación numérica de
 diseño con balances cerrados a error de redondeo.
 
 ## 2. Qué parece existir pero no es lo que aparenta
@@ -94,21 +94,21 @@ estorben, no errores.
 
 ## 5. Siguiente tarea concreta
 
-**Subfase 7.5 — optimización bayesiana y control predictivo.** Antes de construir hay que medir si el
-barrido de escenarios que ya existe se queda corto: si con cien escenarios ya se encuentra el óptimo,
-una optimización bayesiana es complejidad sin ganancia, y eso se comprueba antes de escribirla.
+**Subfase 7.6 — visión artificial como un sensor más.** El orden del plan es deliberado: biomasa y
+área foliar antes que enfermedades, porque una enfermedad mal diagnosticada por una foto hace más
+daño que no diagnosticarla. Y antes de nada hay que decidir de dónde salen las imágenes, porque no
+hay cámara: con imágenes sintéticas se mediría el generador, igual que pasó con la cosecha en la 7.3.
 
 **Lo que no tiene interfaz todavía**, y está declarado: la cola de trabajos (6.3), la vigilancia de
-sensores (7.2) y el texto explicado (7.4, que tiene endpoint pero no pantalla). La vigilancia tampoco
-está enganchada al motor: vive en un experimento que se ejecuta a mano, y engancharla exige decidir
-antes qué se hace con una alarma, lo que toca al supervisor de seguridad y no al ML.
+sensores (7.2), el texto explicado (7.4) y el historial de la búsqueda fina (7.5) tienen endpoint o
+resultado en la cola, pero no pantalla. La vigilancia tampoco está enganchada al motor.
 
-**De la 7.3 no se publica predictor**: el procedimiento de evaluación está construido y medido, pero
-no hay pantalla de cosecha prevista, porque con datos simulados el error mediría el simulador y no la
-capacidad de predecir. Queda a la espera de cosechas reales.
+**De la 7.3 no se publica predictor** y **de la 7.5 no se publica control predictivo**: el primero
+porque con datos simulados el error mediría el simulador; el segundo porque optimizaría sobre una
+predicción que la 7.1 midió como peor que repetir la lectura de ayer a 24 h vista.
 
 **No hay ningún modelo de lenguaje enchufado.** La 7.4 construye la puerta por la que tendría que
-pasar, no el redactor: hoy el texto se genera con plantillas y pasa por la misma auditoría.
+pasar, no el redactor.
 
 **Pendiente de la 6.3, declarado:** la cola no tiene interfaz. Se encola y se consulta por la API, y
 el frontend todavía no la muestra. No se ha hecho una pantalla porque no habría nada que enseñar
@@ -148,6 +148,7 @@ seguridad y la capa de proyección.
 | 2026-12 | 5.4 Equipo | Agente de la placa con interbloqueos propios probado contra mosquitto; firmware ESP32 escrito y declarado sin probar; 300 tests |
 | 2026-12 | 6.1 Diseño | Bloques al azar, unidad experimental frente a submuestra y diferencia detectable con la t no central; 311 tests |
 | 2026-12 | Revisión de 5.2-5.4 | La parada llega al agente real, latido, reconexión, perro guardián por separado y rearme; 321 tests |
+| 2026-12 | 7.5 Búsqueda de consignas | La rejilla no miraba la ventilación, que pesa quince veces más que el riego; afinarla no sirve porque el óptimo cae entre los nodos; guiarse llega con 12 simulaciones a donde el azar llega con 40 |
 | 2026-12 | 7.4 Textos auditados | Ningún texto puede afirmar una cifra sin respaldo ni dar una orden; endpoint de explicación con cada cifra atada a su hecho y su origen |
 | 2026-12 | 7.3 Anuncio de cosecha | Procedimiento de evaluación con reparto por temporada entera: 26 % de error escondido si se reparte mal; sin predictor en la aplicación, por honradez con los datos simulados |
 | 2026-12 | 7.2 Detección de averías | Reconstrucción multivariable con CUSUM calibrado: pilla cuatro averías que el control por sensor no ve, con 0 falsas alarmas al mes medidas; 400 tests |

@@ -579,3 +579,38 @@ podría omitir.
 
 Y un brief sin hechos no autoriza a decir nada: el endpoint devuelve `available: false` y la
 aplicación no enseña texto. Rellenar ese hueco con generalidades es justo lo que la pieza impide.
+
+## 27. Elegir consignas: rejilla y búsqueda guiada
+
+El problema es de optimización, no de física: dadas unas tarifas y unas preferencias, qué combinación
+de consignas sale más a cuenta durante los próximos tres días. El objetivo es el coste más lo que se
+paga por cada hora de estrés y por cada gramo que se deja de crecer, con la referencia de crecimiento
+**fija** en la de las consignas actuales.
+
+**Lo que se juega con cada consigna, y cómo cambia con el clima.** El recorrido del objetivo al mover
+una sola consigna, en el invernadero virtual, a tres días:
+
+| Consigna | Día frío | Día templado | Día caluroso |
+|---|---|---|---|
+| Calefacción | **0,3985** | 0,1015 | 0,0000 |
+| Ventilación | 0,0023 | 0,0080 | **0,0291** |
+| Agotamiento de riego | 0,0064 | 0,0025 | 0,0049 |
+| Luz artificial | 0,0620 | 0,0000 | 0,0000 |
+
+El orden **se invierte**: en un día frío la calefacción lo decide casi todo y la ventilación es lo que
+menos pesa; en uno caluroso la calefacción no mueve nada en absoluto y manda la ventilación. Con el
+clima sintético del sitio en abril, que mezcla días de los tres tipos, las dos pesan parecido (0,131 y
+0,138) y el agotamiento de riego quince veces menos (0,009). Una rejilla se decide una vez; lo que
+importa cambia cada semana, y ese es el argumento de fondo contra fijarla.
+Además interactúan: con la calefacción alta, el mejor punto de ventilación se desplaza, así que el
+mejor valor de cada una por separado no da la mejor combinación.
+
+**Dos búsquedas que no compiten.** La rejilla de doce puntos da estrategias con nombre —«calefacción
+2 °C más baja, ventilando 2 °C antes, sin luz artificial»—, que es lo que una persona puede comparar
+de un vistazo. La búsqueda guiada da un punto cualquiera del espacio continuo, que casi nunca cae en
+un nodo, y por eso llega más lejos. Los números están en el apartado D-40 de TECHNICAL_DECISIONS.md y
+se reproducen con `biosphere.experiments.setpoint_search`.
+
+**Lo que esta pieza no hace.** No decide nada: propone consignas, y aplicarlas sigue pasando por el
+control con autorización y por el supervisor de seguridad. Y optimiza sobre el modelo, así que
+hereda sus límites: lo que el modelo no sabe —una plaga, una puerta abierta— no entra en la cuenta.

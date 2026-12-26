@@ -156,3 +156,19 @@ decisión en TECHNICAL_DECISIONS.md, D-38.
 ```bash
 uv run python -m biosphere.experiments.harvest_forecast   # unos 55 s
 ```
+
+## ¿Hace falta algo más que una rejilla para elegir consignas?
+
+`setpoint_search.py` contesta antes de construir, porque una optimización que no gana a una rejilla
+es complejidad disfrazada de innovación. Mide el recorrido del objetivo al mover cada consigna sola
+—en tres climas, porque cuál manda cambia con el tiempo que haga— y compara cuatro formas de buscar.
+
+Tres resultados, y ninguno era el esperado: la rejilla que había no miraba la ventilación; afinarla
+de 12 a 150 puntos no mejora nada, porque el óptimo cae entre los nodos; y la ventaja de guiarse es
+el coste, no la calidad, porque llega con 12 simulaciones a donde el azar llega con 40.
+
+El porqué está en SCIENTIFIC_MODELS.md, apartado 27, y la decisión en TECHNICAL_DECISIONS.md, D-40.
+
+```bash
+uv run python -m biosphere.experiments.setpoint_search   # unos 4 min
+```

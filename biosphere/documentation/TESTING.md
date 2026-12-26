@@ -26,6 +26,8 @@ son propiedades que deben cumplirse por física, por matemáticas o por segurida
 | Detección de averías | Pilla cuatro averías que el control por sensor no ve, un pico suelto no dispara, el reajuste mantiene válida la calibración | `tests/test_anomaly.py` |
 | Anuncio de cosecha | Una temporada no cae en los dos lados, repartir filas al azar esconde error, el modelo por día necesita más temporadas que coeficientes | `tests/test_harvest_forecast.py` |
 | Textos auditados | Ocho formas de inventar una cifra o dar una orden se cazan, cinco textos legítimos pasan, la propia redacción pasa su auditoría | `tests/test_narrative.py` |
+| Búsqueda de consignas | Guiarse bate al azar con el mismo presupuesto, se gasta el presupuesto exacto, más de diez dimensiones se rechazan | `tests/test_optimisation.py` |
+| Rejilla y ajuste fino | La rejilla mueve la consigna que pesa, el ajuste fino la mejora y publica su historial | `tests/test_projection.py` |
 | Oxígeno y balances | Estequiometría deducida, no un intervalo ancho; convergencia del paso, no estabilidad | `tests/test_wastewater.py`, `tests/test_bioreactor.py` |
 | Enlace MQTT real | Órdenes sin retener, estado retenido, testamento del equipo, basura descartada | `tests/test_mqtt.py` |
 | Gemelo y asimilación | Descriptor validado, mejora medida frente a simular a ciegas, bandas calibradas | `tests/test_twin.py`, `tests/test_assimilation.py`, `tests/test_forecast.py` |

@@ -65,6 +65,9 @@ class OptimiseJobIn(BaseModel):
     greenhouse_id: int
     tariffs: Tariffs = Tariffs()
     weights: projection.Weights = projection.Weights()
+    #: Simulaciones de la búsqueda fina. El tope no es un capricho: cada una es una simulación de
+    #: tres días, y un trabajo que no acaba bloquea un ejecutor de la cola.
+    budget: int = Field(projection.SEARCH_BUDGET, ge=8, le=120)
 
 
 #: Avisa de que el trabajo avanza y renueva el arrendamiento. Un trabajo largo que no llama a esto
@@ -97,16 +100,33 @@ def _optimise(session: Session, payload: dict[str, Any], beat: Beat) -> dict[str
     state = engine_state(session, request.greenhouse_id)
     _, cycle = current_cycle(session, request.greenhouse_id)
     beat(0.1)
+    current = projection.current_state(state)
+    place = projection.site(greenhouse)
+    settings = ControlSettings.model_validate(greenhouse.control_settings)
     strategies = projection.optimise(
-        projection.current_state(state),
-        cycle,
-        projection.site(greenhouse),
-        ControlSettings.model_validate(greenhouse.control_settings),
-        state.ts,
-        request.tariffs,
-        request.weights,
+        current, cycle, place, settings, state.ts, request.tariffs, request.weights
     )
-    return {"strategies": [strategy.model_dump(mode="json") for strategy in strategies]}
+    beat(0.4)
+    # La rejilla da opciones con nombre; la búsqueda fina mira entre sus nodos, que es donde cae el
+    # óptimo. Va en la cola y no en la API porque son veinte simulaciones más, y aquí hay tiempo.
+    fine, found = projection.search(
+        current, cycle, place, settings, state.ts, request.tariffs, request.weights,
+        budget=request.budget, report=lambda done: beat(0.4 + 0.6 * done),
+    )  # fmt: skip
+    return {
+        "strategies": [strategy.model_dump(mode="json") for strategy in strategies],
+        "fine": fine.model_dump(mode="json"),
+        "search": {
+            "budget": found.budget,
+            "blind_best": found.blind_best,
+            "best_value": found.best_value,
+            "gain": found.gain,
+            "history": [
+                {"point": dict(step.point), "value": step.value, "guided": step.guided}
+                for step in found.history
+            ],
+        },
+    }
 
 
 #: Esquema de la petición de cada tipo. La API valida con estos mismos modelos antes de encolar: un

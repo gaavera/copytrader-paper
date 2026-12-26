@@ -411,3 +411,44 @@ frase: la primera palabra de cada oración y las construcciones de obligación (
 que no mande nada. Un texto puede estar lleno de cifras correctas y decir una tontería: contra eso
 están las reglas que arman el brief. Y no hay ningún modelo de lenguaje enchufado; cuando lo haya,
 entrará por esta puerta o no entrará.
+
+## D-40 · Primero se mira si falta una variable, y luego si hace falta un algoritmo
+
+La fase pedía optimización bayesiana. Antes de escribirla se midió si ganaba a lo que ya había, y el
+resultado reordenó el trabajo.
+
+**Lo primero que apareció no fue un problema de algoritmo.** La rejilla de `projection.optimise`
+movía el agotamiento de riego y **no miraba la ventilación**. Con el clima sintético del sitio en
+abril, el recorrido del objetivo es de 0,138 al mover la ventilación y de 0,009 al mover el
+agotamiento: quince veces menos. Cambiar una por otra mejora el mejor objetivo sin costar una
+simulación más. Ningún algoritmo compensa una dimensión ausente, y buscar mejor en el espacio
+equivocado es trabajar para nada.
+
+**Lo segundo fue que afinar la rejilla no sirve.** De doce puntos a ciento cincuenta, el mejor
+objetivo no se mueve (0,1355 los dos): el óptimo cae *entre* los nodos. Cualquier búsqueda sobre el
+espacio continuo la supera, incluso la aleatoria con cuarenta simulaciones (0,1221).
+
+**Y lo tercero, que la ventaja de guiarse es el coste, no la calidad.** La búsqueda guiada llega con
+doce simulaciones (0,1232) a donde la aleatoria llega con cuarenta: un tercio del trabajo. Como cada
+evaluación es una simulación de tres días, eso es la diferencia entre un trabajo de segundos y uno de
+minutos. Y lo que decide a la larga es cómo crece cada método: una rejilla crece como una potencia
+del número de consignas; la búsqueda guiada, con el presupuesto que se le dé.
+
+**Qué se quedó y qué no.**
+
+- La rejilla **no se sustituye**: da doce estrategias con nombre, comparables de un vistazo, y eso
+  es lo que se enseña. Solo se cambió qué consigna mueve.
+- La búsqueda fina vive en la cola de trabajos, no en la API: son veinte simulaciones más, y en la
+  cola hay tiempo.
+- No entra ninguna dependencia nueva. El proceso gaussiano son unas líneas de numpy y `scipy.stats`,
+  que ya estaban.
+- El objetivo se fija contra una referencia de crecimiento **constante**, la de las consignas
+  actuales. Con la referencia móvil que usaba la rejilla, el valor de un punto dependía de con quién
+  se le comparase, y entonces no es una función: dos búsquedas del mismo espacio daban valores
+  distintos para el mismo punto, y comparar métodos dejaba de significar nada.
+
+**Lo que no se hizo, y por qué.** Control predictivo, que iba en la misma línea del plan. Un
+controlador predictivo resuelve esta misma optimización **en cada paso de control**, con el modelo
+como restricción, y eso solo tiene sentido cuando el modelo acierta a ese horizonte. La 7.1 midió
+que a 24 h el modelo aprendido es un 17 % peor que repetir la lectura de ayer. Mientras eso siga así,
+un controlador predictivo optimizaría sobre una predicción que no se sostiene.
