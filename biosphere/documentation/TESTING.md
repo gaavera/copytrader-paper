@@ -28,6 +28,8 @@ son propiedades que deben cumplirse por física, por matemáticas o por segurida
 | Textos auditados | Ocho formas de inventar una cifra o dar una orden se cazan, cinco textos legítimos pasan, la propia redacción pasa su auditoría | `tests/test_narrative.py` |
 | Búsqueda de consignas | Guiarse bate al azar con el mismo presupuesto, se gasta el presupuesto exacto, más de diez dimensiones se rechazan | `tests/test_optimisation.py` |
 | Rejilla y ajuste fino | La rejilla mueve la consigna que pesa, el ajuste fino la mejora y publica su historial | `tests/test_projection.py` |
+| Formato de la interfaz | Un hueco de datos no se disfraza de medida: ni «— %», ni «−—», ni «Invalid Date»; el menos tipográfico se queda | `frontend/tests/format.test.ts` |
+| Errores de la API | Un error sin detalle no enseña «undefined», y la validación de FastAPI se lee como una frase | `frontend/tests/api.test.ts` |
 | Cámara de dosel | Recupera la cobertura conocida, avisa de saturación y desenfoque, se niega a dar área foliar con el dosel cerrado, y el alga que no detecta está declarada | `tests/test_vision.py` |
 | Oxígeno y balances | Estequiometría deducida, no un intervalo ancho; convergencia del paso, no estabilidad | `tests/test_wastewater.py`, `tests/test_bioreactor.py` |
 | Enlace MQTT real | Órdenes sin retener, estado retenido, testamento del equipo, basura descartada | `tests/test_mqtt.py` |

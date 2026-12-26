@@ -3,12 +3,43 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export class ApiError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
+  readonly name = "ApiError";
+  readonly status: number;
+
+  // El campo se declara y se asigna a mano en vez de usar un parámetro de constructor con
+  // modificador: así el fichero sigue siendo TypeScript «borrable», que es lo que Node puede
+  // ejecutar quitando los tipos, y los tests corren sin compilar nada.
+  constructor(status: number, message: string) {
     super(message);
+    this.status = status;
   }
+}
+
+/**
+ * Convierte el cuerpo de un error en algo que una persona pueda leer.
+ *
+ * FastAPI contesta de dos maneras. A los errores que levanta la aplicación les pone un `detail` de
+ * texto, que vale tal cual. A los de validación les pone una lista de objetos con `loc`, `msg` y
+ * `type`; volcarla con JSON.stringify enseñaba al usuario el JSON crudo, así que se arma una frase
+ * con el campo y el motivo. Y si el cuerpo no trae `detail`, antes se enseñaba literalmente la
+ * palabra «undefined»: ahora se queda el código, que al menos es cierto.
+ */
+export function readDetail(body: unknown, status: number): string {
+  const fallback = `Error ${status}`;
+  if (typeof body !== "object" || body === null) return fallback;
+  const detail = (body as { detail?: unknown }).detail;
+  if (typeof detail === "string" && detail.trim() !== "") return detail;
+  if (Array.isArray(detail)) {
+    const parts = detail
+      .filter((item): item is { loc?: unknown[]; msg?: string } => typeof item === "object" && item !== null)
+      .map((item) => {
+        const field = Array.isArray(item.loc) ? item.loc.filter((p) => typeof p === "string").at(-1) : null;
+        const why = typeof item.msg === "string" ? item.msg : "valor no válido";
+        return field ? `${field}: ${why}` : why;
+      });
+    if (parts.length > 0) return parts.join("; ");
+  }
+  return fallback;
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -20,8 +51,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok) {
     let detail = `Error ${response.status}`;
     try {
-      const body = await response.json();
-      detail = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
+      detail = readDetail(await response.json(), response.status);
     } catch {
       /* respuesta sin cuerpo JSON */
     }
@@ -61,6 +91,10 @@ export function useResource<T>(path: string | null, intervalMs = 0): Resource<T>
   const [updatedAt, setUpdatedAt] = useState<number | null>(null);
   const [tick, setTick] = useState(0);
   const current = useRef(path);
+  // Número de orden de cada petición. Sin él, dos sondeos solapados se resuelven en el orden en que
+  // contesta el servidor y no en el que se pidieron: una respuesta lenta puede llegar después de una
+  // posterior y dejar en pantalla datos más viejos que los que ya se habían mostrado.
+  const latest = useRef(0);
 
   const reload = useCallback(() => setTick((value) => value + 1), []);
 
@@ -77,17 +111,20 @@ export function useResource<T>(path: string | null, intervalMs = 0): Resource<T>
     }
     let cancelled = false;
     const load = async () => {
+      const mine = ++latest.current;
       try {
         const body = await api.get<T>(path);
-        if (!cancelled) {
+        if (!cancelled && mine === latest.current) {
           setData(body);
           setError(null);
           setUpdatedAt(Date.now());
         }
       } catch (caught) {
-        if (!cancelled) setError(caught instanceof Error ? caught.message : "Error inesperado");
+        if (!cancelled && mine === latest.current) {
+          setError(caught instanceof Error ? caught.message : "Error inesperado");
+        }
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled && mine === latest.current) setLoading(false);
       }
     };
     void load();

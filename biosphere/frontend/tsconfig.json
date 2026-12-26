@@ -11,6 +11,9 @@
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
     "isolatedModules": true,
+    // Los tests se ejecutan con Node quitando los tipos, y Node exige la extensión en el import.
+    // Con noEmit activado no se compila nada, así que la extensión no llega a ninguna salida.
+    "allowImportingTsExtensions": true,
     "jsx": "preserve",
     "incremental": true,
     "plugins": [{ "name": "next" }],

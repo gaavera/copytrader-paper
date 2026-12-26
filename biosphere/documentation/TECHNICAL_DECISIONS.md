@@ -490,3 +490,39 @@ la foto; lo que exige saber qué hay en el sustrato, no.
 **Qué haría falta para que esto entrase en la aplicación.** Una cámara, y una calibración destructiva
 contra planímetro para saber el error de verdad. Hasta entonces no hay endpoint ni pantalla: la
 pieza existe, está medida en lo que se puede medir, y lo dice.
+
+## D-42 · El frontend empieza a tener tests, y aparecieron seis defectos
+
+3.398 líneas de interfaz sin un solo test eran la deuda más grande del proyecto, y estaba declarada
+en PROGRESS.md desde hace varias fases. Al revisar las dos piezas con lógica de verdad —el formato de
+cifras y el cliente de la API— salieron seis defectos, todos del mismo tipo: **dar por supuesto que
+el dato que llega es el que se esperaba**.
+
+| Qué se escribía | Qué se ve | Por qué importa |
+|---|---|---|
+| `percent(NaN)` | `— %` | Parece una medida, con su unidad y todo |
+| `signed(NaN)` | `−—` | Parece un número negativo sin valor |
+| `time("basura")` | `Invalid Date` | Ni es una hora ni está en español |
+| Error sin `detail` | `undefined` | La palabra, literal, en pantalla |
+| Error de validación | JSON crudo con `loc` y `type` | Ilegible para una persona |
+| Sondeo solapado | Datos viejos | Una respuesta lenta pisaba a una posterior |
+
+Los tres primeros son la misma regla de siempre vista en la interfaz: **un hueco de datos no se
+disfraza de medida**. Los dos de error son parte de la interfaz tanto como una gráfica, y el último
+es una condición de carrera real: `useResource` solo descartaba la respuesta al desmontar el
+componente, así que con dos sondeos en vuelo mandaba el que contestase último y no el que se pidió
+después. Se arregla con un número de orden por petición.
+
+**Sin dependencias nuevas.** Node 22 ejecuta TypeScript quitando los tipos, y trae `node --test`, así
+que los tests corren con `npm test` sin instalar nada. Eso obligó a un cambio pequeño: `ApiError`
+declara su campo a mano en vez de usar un parámetro de constructor con modificador, que es sintaxis
+que Node no puede borrar. El fichero queda siendo TypeScript «borrable», que además es lo portable.
+
+**Una sospecha que resultó falsa, y se comprueba sola.** Pensé que mezclar el más ASCII con el menos
+tipográfico desalineaba las columnas de cifras. Lo medí renderizando Inter en Chromium: los dos
+miden exactamente 23,36 px a 40 px de cuerpo, y el que desalinearía es el guion ASCII, con 13,33. La
+elección original era correcta, y ahora hay un test que lo fija para que nadie «lo arregle».
+
+**Lo que sigue sin test.** El arreglo de la carrera del sondeo no lo cubre ninguna prueba: es un hook
+de React y probarlo exige montarlo. Y las once pantallas siguen sin tocar. Las dos cosas van juntas
+en la siguiente tanda, con el navegador contra la aplicación de verdad.
