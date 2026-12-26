@@ -377,3 +377,37 @@ mecanicista ya da esa cifra, y la da con su modelo a la vista.
 **Qué desbloquea esto.** El día que una instalación registre cosechas reales, la evaluación no hay que
 inventarla: se cambian los datos y el veredicto sale solo. Si el modelo no bate a la regla de tres, se
 dice.
+
+## D-39 · El verificador se escribe antes que el redactor
+
+La especificación dice que la IA generativa puede explicar resultados pero no inventar mediciones ni
+decidir control. Confiar en que no lo haga no es una medida de seguridad: es una esperanza. La 7.4
+convierte esa regla en una comprobación, y la comprobación se escribe **antes** que el redactor, no
+después, porque un verificador hecho para aprobar los textos que ya existen no verifica nada.
+
+La pieza separa **qué se puede decir** de **cómo se dice**:
+
+- Un `Brief` es el conjunto cerrado de hechos afirmables. Cada uno trae valor, unidad, procedencia y
+  origen —«sensor TA-01», «modelo de invernadero»—, porque una cifra sin origen no se puede discutir.
+- `narrate()` redacta con plantillas: es lo que se usa hoy, y no tiene nada que inventar.
+- `audit()` lee un texto **venga de donde venga** y señala cada cifra sin respaldo y cada orden.
+- `publish()` es la puerta: sin auditoría limpia, el texto no sale. La redacción con plantillas pasa
+  también por ella, para que la puerta se ejercite en cada ejecución en vez de quedarse como código
+  muerto a la espera del día en que haya un modelo de lenguaje.
+
+**Dos cosas se aprendieron construyéndolo, y las dos cambiaron el diseño.**
+
+*Comparar solo el número deja pasar el cambio de unidad.* «0,42 L/m²/día» es una transpiración
+razonable y «0,42 mm/h» es otra cosa, sin tocar un dígito. Ahora una cifra seguida de unidad conocida
+tiene que coincidir en valor **y** en unidad, y el aviso distingue los dos casos.
+
+*Buscar verbos sueltos da falsos positivos, y un verificador que molesta se apaga.* El texto que la
+aplicación genera hoy contiene «la regla se activa cuando...», y la primera versión lo marcaba como
+orden. En español muchas formas imperativas son también adjetivos, sustantivos o preposiciones
+—«ventilación activa», «la humedad baja», «para evitar»—. La detección pasó a mirar la forma de la
+frase: la primera palabra de cada oración y las construcciones de obligación («conviene que...»).
+
+**Lo que esto no hace.** No comprueba que el texto sea cierto, sino que sus cifras salgan del brief y
+que no mande nada. Un texto puede estar lleno de cifras correctas y decir una tontería: contra eso
+están las reglas que arman el brief. Y no hay ningún modelo de lenguaje enchufado; cuando lo haya,
+entrará por esta puerta o no entrará.

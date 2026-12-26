@@ -7,6 +7,7 @@ from biosphere.backend.app import create_app
 from biosphere.backend.config import Settings
 from biosphere.backend.engine import GreenhouseRunner
 from biosphere.core.actuators import ActuatorType
+from biosphere.core.provenance import Provenance
 from biosphere.database.passwords import hash_password
 from biosphere.database.schema import Actuator, Greenhouse, User
 from biosphere.database.seed import seed
@@ -179,6 +180,42 @@ def test_recommendations_carry_their_evidence(client: TestClient, prepared: int)
         assert item["evidence"] and item["action"] and item["impact"]
         assert item["priority"] in {"high", "medium", "low"}
         assert item["confidence_reason"]
+
+
+def test_the_explanation_only_says_what_it_can_back(client: TestClient, prepared: int) -> None:
+    """El texto del estado pasa por la auditoría antes de salir, así que no puede traer inventos."""
+    from biosphere.intelligence.narrative import Brief, Fact, audit
+
+    _login(client, "viewer")
+    body = client.get(f"/api/v1/greenhouses/{prepared}/explanation").json()
+    if not body["available"]:
+        pytest.skip("con el motor parado no hay hechos, y entonces no se dice nada")
+    assert body["text"] and body["facts"]
+    for fact in body["facts"]:
+        assert fact["source"], "un hecho sin origen no se puede comprobar"
+        assert fact["provenance"] in {"measured", "simulated", "estimated", "predicted"}
+    # Y la comprobación de verdad: el texto servido no afirma nada fuera de los hechos servidos
+    brief = Brief(
+        title="servido",
+        facts=[
+            Fact(f["text"], f["value"], f["unit"], Provenance(f["provenance"]), f["source"])
+            for f in body["facts"]
+        ],
+    )
+    assert audit(body["text"], brief) == []
+
+
+def test_simulated_sensors_make_the_explanation_say_so(client: TestClient, prepared: int) -> None:
+    """La regla de la especificación: una predicción o una simulación nunca pasa por medición."""
+    _login(client, "viewer")
+    body = client.get(f"/api/v1/greenhouses/{prepared}/explanation").json()
+    if not body["available"]:
+        pytest.skip("con el motor parado no hay hechos")
+    kinds = {fact["provenance"] for fact in body["facts"]}
+    if "simulated" in kinds:
+        assert "simulados" in body["warning"]
+    if "estimated" in kinds:
+        assert "estimados" in body["warning"]
 
 
 def test_models_declare_what_is_pending(client: TestClient) -> None:

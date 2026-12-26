@@ -12,6 +12,7 @@ from biosphere.automation.controller import Outside
 from biosphere.automation.settings import ControlSettings, Setpoints
 from biosphere.backend import projection
 from biosphere.backend.config import Settings
+from biosphere.backend.explanation import brief_for
 from biosphere.backend.queries import (
     bucket_seconds,
     current_cycle,
@@ -41,6 +42,7 @@ from biosphere.backend.worker import PAYLOADS
 from biosphere.core.actuators import ACTUATORS, ActuatorType, ControlMode, DeviceMode
 from biosphere.core.crops import CropProfile
 from biosphere.core.ports import CommandOrigin
+from biosphere.core.provenance import Provenance
 from biosphere.core.variables import VARIABLES, Variable
 from biosphere.database.passwords import hash_password
 from biosphere.database.queue import Counts, counts, enqueue
@@ -62,6 +64,7 @@ from biosphere.database.schema import (
     User,
     WeatherObservation,
 )
+from biosphere.intelligence.narrative import narrate, publish
 from biosphere.iot import calibration as metrology
 from biosphere.models.greenhouse import MODEL_VERSION
 from biosphere.models.psychrometrics import vapour_pressure_deficit
@@ -371,6 +374,25 @@ class JobIn(BaseModel):
 
     kind: Literal["barrido", "optimizacion"]
     payload: dict[str, Any]
+
+
+class FactOut(BaseModel):
+    """Un hecho del brief: lo que se puede afirmar, con su valor, su procedencia y su origen."""
+
+    text: str
+    value: float
+    unit: str
+    provenance: Provenance
+    source: str
+
+
+class ExplanationOut(BaseModel):
+    """Texto auditado del estado. `available` en falso: no hay hechos, y entonces no se dice nada."""
+
+    text: str
+    facts: list[FactOut]
+    warning: str
+    available: bool
 
 
 class JobOut(BaseModel):
@@ -832,26 +854,47 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             for e in rows
         ]  # fmt: skip
 
-    @app.get("/api/v1/greenhouses/{gid}/recommendations", tags=["asistente"])
-    def recommendations(gid: int, _: UserDep, session: SessionDep) -> list[Recommendation]:
+    def _assistant_inputs(
+        session: Session, gid: int
+    ) -> (
+        tuple[
+            dict[Variable, float | None],
+            dict[Variable, str],
+            dict[Variable, Provenance],
+            list[Recommendation],
+        ]
+        | None
+    ):
+        """Lo que el asistente sabe del invernadero: lecturas al día, su sensor y las propuestas.
+
+        Devuelve `None` con el motor parado, que es cuando no hay base para decir nada. Lo comparten
+        el endpoint de recomendaciones y el de explicación, para que los dos cuenten lo mismo.
+        """
         g, state, now = get_greenhouse(session, gid), engine_state(session, gid), datetime.now(UTC)
         crop = current_cycle(session, gid)[1]
         weather = _weather(session, gid)
         if weather is None or not is_online(state):
-            return []  # con el motor parado no hay base para recomendar nada
+            return None
         rows = latest_readings(session, gid)
         values: dict[Variable, float | None] = dict.fromkeys(Variable)
+        sources: dict[Variable, str] = {}
+        origins: dict[Variable, Provenance] = {}
         for s in session.scalars(select(Sensor).where(Sensor.greenhouse_id == gid)):
             row = rows.get(s.id)
             if row and row.good_ts and (now - row.good_ts).total_seconds() <= max(60, 3 * s.sampling_seconds):
                 values[Variable(s.variable)] = row.good_value if s.enabled else None
+                if s.enabled:
+                    sources[Variable(s.variable)] = f"sensor {s.id} ({s.location})"
+                    # La procedencia la trae la lectura, no se presupone: si algún día el sensor es
+                    # físico, el texto lo dirá sin tocar una línea de aquí.
+                    origins[Variable(s.variable)] = Provenance(row.source)
         stress = session.scalar(
             select(Estimate.value)
             .where(Estimate.greenhouse_id == gid, Estimate.quantity == "water_stress")
             .order_by(Estimate.ts.desc())
             .limit(1)
         )
-        return recommend(
+        advice = recommend(
             values,
             Outside(
                 weather.temperature_c, weather.relative_humidity_pct, weather.solar_radiation_w_m2,
@@ -865,6 +908,52 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             area_m2=g.floor_area_m2,
             is_day=8 <= now.astimezone(ZoneInfo(g.timezone)).hour < 20,
         )  # fmt: skip
+        return values, sources, origins, advice
+
+    @app.get("/api/v1/greenhouses/{gid}/recommendations", tags=["asistente"])
+    def recommendations(gid: int, _: UserDep, session: SessionDep) -> list[Recommendation]:
+        ready = _assistant_inputs(session, gid)
+        return [] if ready is None else ready[3]  # con el motor parado no hay base para recomendar
+
+    @app.get("/api/v1/greenhouses/{gid}/explanation", tags=["asistente"])
+    def explanation(gid: int, _: UserDep, session: SessionDep) -> ExplanationOut:
+        """Explicación en texto del estado, con cada cifra atada al hecho del que sale.
+
+        El texto se redacta con plantillas y pasa por la misma auditoría que tendría que pasar un
+        redactor generativo: si afirmara una cifra sin respaldo o diera una orden, no se publicaría.
+        """
+        ready = _assistant_inputs(session, gid)
+        if ready is None:
+            return ExplanationOut(text="", facts=[], warning="", available=False)
+        values, sources, origins, advice = ready
+        g = get_greenhouse(session, gid)
+        rows = session.execute(
+            select(Estimate.quantity, Estimate.value)
+            .where(Estimate.greenhouse_id == gid)
+            .order_by(Estimate.ts.desc())
+            .limit(40)
+        ).all()
+        latest: dict[str, float] = {}
+        for quantity, value in rows:
+            latest.setdefault(quantity, value)
+        brief = brief_for(g.name, values, origins, sources, latest, advice)
+        if brief is None:
+            return ExplanationOut(text="", facts=[], warning="", available=False)
+        return ExplanationOut(
+            text=publish(narrate(brief), brief),
+            facts=[
+                FactOut(
+                    text=fact.text,
+                    value=fact.value,
+                    unit=fact.unit,
+                    provenance=fact.provenance,
+                    source=fact.source,
+                )
+                for fact in brief.facts
+            ],
+            warning=brief.warning,
+            available=True,
+        )
 
     # --- control ----------------------------------------------------------------------
 

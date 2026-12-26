@@ -391,3 +391,18 @@ escriben su resultado de una vez.
 **El ejecutor no manda sobre la instalación.** Solo calcula y escribe en `job`. Un trabajo que
 necesitara mover un equipo tendría que pasar por el motor y por el supervisor de seguridad, como
 cualquier otra orden; no hay atajo.
+
+## La puerta de los textos
+
+Cualquier texto que la aplicación muestre sobre el estado de una instalación pasa por
+`biosphere.intelligence.narrative`. El módulo no redacta: define qué se puede afirmar (un `Brief` de
+hechos con valor, unidad, procedencia y origen) y comprueba que un texto no diga nada más
+(`audit`) antes de dejarlo salir (`publish`).
+
+Quien llena el brief con lo que hay en la base de datos es `biosphere.backend.explanation`, que vive
+en el backend porque necesita sensores, estimaciones y recomendaciones, y la capa de inteligencia no
+conoce ninguna de las tres.
+
+El endpoint `GET /api/v1/greenhouses/{id}/explanation` devuelve el texto, los hechos que lo respaldan
+y el aviso de procedencia. Con el motor parado devuelve `available: false` y ningún texto: un brief
+sin hechos no autoriza a decir nada.

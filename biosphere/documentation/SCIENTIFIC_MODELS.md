@@ -562,3 +562,20 @@ es recuperar el modelo. Un invernadero real varía mucho más, porque tiene plag
 suelo desigual y plantas distintas entre sí, y nada de eso está en el modelo. **No se publica un
 predictor de cosecha en la aplicación**: lo que queda establecido es el procedimiento con el que se
 evaluará el día que haya cosechas reales.
+
+## 26. Qué puede afirmar un texto sobre la instalación
+
+No es un modelo físico, pero es la regla que protege a todos los demás: ningún texto de la aplicación
+puede afirmar una cifra que no salga de una lectura o de un modelo, ni mandar hacer nada.
+
+Cada hecho afirmable lleva **valor, unidad, procedencia y origen**. La procedencia no se declara a
+mano: la trae la lectura, así que el día que un sensor sea físico el texto lo dirá sin tocar una
+línea. Una lectura marcada como dudosa por el control de calidad no entra en el brief, porque explicar
+algo a partir de un dato del que el propio sistema desconfía sería darlo por bueno.
+
+El aviso al pie tampoco se escribe a mano: se deduce de lo que hay dentro. Si hay valores simulados,
+lo dice; si hay previstos, lo dice; si hay estimados, lo dice. Si se pudiera escribir a mano, se
+podría omitir.
+
+Y un brief sin hechos no autoriza a decir nada: el endpoint devuelve `available: false` y la
+aplicación no enseña texto. Rellenar ese hueco con generalidades es justo lo que la pieza impide.

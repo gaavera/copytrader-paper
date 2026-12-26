@@ -106,8 +106,14 @@ escenarios con cola de trabajos.
 | 7.1 | Evaluación honesta: división temporal con hueco, referencias triviales, destreza y ficha | **hecha** |
 | 7.2 | Detección de anomalías multivariable en la cadena de sensores | **hecha** |
 | 7.3 | Predicción de cosecha y de estrés, con datos reales cuando los haya | **hecha** (el procedimiento; el predictor espera datos reales) |
-| 7.4 | Optimización bayesiana y control predictivo | pendiente |
-| 7.5 | Visión artificial como un sensor más: biomasa y área foliar antes que enfermedades | pendiente |
+| 7.4 | Explicaciones auditadas: ningún texto afirma una cifra sin respaldo ni da una orden | **hecha** |
+| 7.5 | Optimización bayesiana y control predictivo | **siguiente** |
+| 7.6 | Visión artificial como un sensor más: biomasa y área foliar antes que enfermedades | pendiente |
+
+La 7.4 no era esta: el orden original ponía aquí la optimización bayesiana. Se adelantó la pieza de
+explicaciones porque la regla que impone —ningún texto afirma una cifra que no salga de una lectura o
+de un modelo— afecta a todo lo que la aplicación muestre, y conviene tener la puerta puesta antes de
+añadir más cosas que enseñar. Lo que estaba numerado como 7.4 y 7.5 pasa a 7.5 y 7.6.
 
 Cada modelo con ficha, comparación contra una referencia trivial y publicación del resultado aunque
 sea peor. La 7.1 va primero a propósito: un marco de evaluación escrito después del modelo se escribe

@@ -25,6 +25,7 @@ son propiedades que deben cumplirse por física, por matemáticas o por segurida
 | Evaluación de modelos | El reparto aleatorio esconde error (medido), la climatología no mira el futuro, hay que batir todas las referencias, la destreza negativa se publica | `tests/test_evaluation.py` |
 | Detección de averías | Pilla cuatro averías que el control por sensor no ve, un pico suelto no dispara, el reajuste mantiene válida la calibración | `tests/test_anomaly.py` |
 | Anuncio de cosecha | Una temporada no cae en los dos lados, repartir filas al azar esconde error, el modelo por día necesita más temporadas que coeficientes | `tests/test_harvest_forecast.py` |
+| Textos auditados | Ocho formas de inventar una cifra o dar una orden se cazan, cinco textos legítimos pasan, la propia redacción pasa su auditoría | `tests/test_narrative.py` |
 | Oxígeno y balances | Estequiometría deducida, no un intervalo ancho; convergencia del paso, no estabilidad | `tests/test_wastewater.py`, `tests/test_bioreactor.py` |
 | Enlace MQTT real | Órdenes sin retener, estado retenido, testamento del equipo, basura descartada | `tests/test_mqtt.py` |
 | Gemelo y asimilación | Descriptor validado, mejora medida frente a simular a ciegas, bandas calibradas | `tests/test_twin.py`, `tests/test_assimilation.py`, `tests/test_forecast.py` |
