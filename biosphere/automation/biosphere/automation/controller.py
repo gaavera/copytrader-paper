@@ -8,6 +8,7 @@ from typing import NamedTuple
 from biosphere.automation.settings import ControlSettings, Setpoints
 from biosphere.core.actuators import ActuatorType as A
 from biosphere.core.ports import CommandOrigin
+from biosphere.core.psychrometrics import vapour_density
 from biosphere.core.variables import Variable as V
 
 Values = Mapping[V, float | None]  # None: sin lectura fiable
@@ -38,11 +39,19 @@ class Controller:
     GAIN = 0.25  # por °C
     INTEGRAL_SECONDS = 1800.0
     STEP = 0.05  # resolución de los actuadores modulantes
+    #: Cuánto vapor de más tiene que haber fuera, en kg/m³, para renunciar a ventilar. Es un margen
+    #: a favor de abrir, y el sesgo es deliberado: dejar la humedad alta alimenta el hongo, mientras
+    #: que meter unas décimas de gramo por metro cúbico no le hace nada al cultivo. Solo se cierra
+    #: cuando fuera está **claramente** más húmedo, no cuando la diferencia cabe en el error de la
+    #: sonda, que con ±3 % a 25 °C son 0,69 g/m³. El margen también evita que la ventana se abra y
+    #: se cierre en cada paso cuando el vapor de dentro y el de fuera se cruzan.
+    DRYING_MARGIN = 0.0005  # kg/m³
 
     def __init__(self, setpoints: Setpoints, settings: ControlSettings) -> None:
         self.setpoints, self.settings = setpoints, settings
         self._integral = 0.0
         self._cooling = self._irrigating = self._lighting = self._drying = False
+        self._venting_dry = True  # ante la duda se ventila; solo se renuncia con prueba en contra
         self._day: int | None = None
         self.light_integral = 0.0  # mol/m² acumulados hoy
         self._acid_seconds = 0.0
@@ -116,10 +125,24 @@ class Controller:
         else:
             self._drying = False
         if self._drying and humidity is not None:
-            # Apertura mínima del 10 %: por debajo, el actuador no se movería y volvería a cerrarse
-            drying = max(0.1, 0.25 * _clip((humidity - sp.humidity_max) / 10))
-            if drying > window:
-                window, reason = drying, f"Deshumidificar: {_num(humidity, 0)} % de humedad"
+            # Ventilar solo deshumidifica si fuera hay **menos vapor en términos absolutos**. La
+            # humedad relativa no sirve para decidirlo: con 25 °C y 88 % dentro hay 20,2 g/m³, y
+            # fuera, a 30 °C y 80 %, hay 24,2. Abrir ahí mete cuatro gramos por metro cúbico en vez
+            # de sacarlos. Antes se miraba solo la humedad de dentro y se abría igual.
+            inside = vapour_density(t, humidity)
+            outdoors = vapour_density(outside.temperature, outside.humidity)
+            # Con histéresis, como todo lo demás: se renuncia cuando fuera tiene claramente más
+            # vapor, y se vuelve a abrir en cuanto deja de tenerlo.
+            self._venting_dry = (
+                outdoors < inside + self.DRYING_MARGIN if self._venting_dry else outdoors < inside
+            )
+            if self._venting_dry:
+                # Apertura mínima del 10 %: por debajo, el actuador no se movería y volvería a cerrarse
+                drying = max(0.1, 0.25 * _clip((humidity - sp.humidity_max) / 10))
+                if drying > window:
+                    window, reason = drying, f"Deshumidificar: {_num(humidity, 0)} % de humedad"
+            elif window == 0.0:
+                reason = "Fuera hay tanto vapor como dentro: ventilar no seca"
         if not useful and t > vent_at:
             reason = "Fuera hace tanto calor como dentro: ventilar no enfría"
         fan = _clip((t - vent_at - 2.5) / 4) if useful else 0.0

@@ -665,3 +665,21 @@ con la cobertura conocida por construcción. Medir si el algoritmo la recupera e
 legítima **del algoritmo**: la pregunta es si cuenta bien lo que hay en la imagen, no si la imagen se
 parece a un invernadero, que no se parece. La calibración de verdad es destructiva: cortar, medir el
 área foliar con un planímetro y comparar.
+
+## 29. Ventilar para secar: por qué la humedad relativa no decide
+
+Al abrir una ventana se intercambia aire, y con él vapor de agua. El vapor va de donde hay más
+concentración a donde hay menos, y esa concentración es la **densidad de vapor** en g/m³, no la
+humedad relativa, que solo dice qué fracción del máximo que admite ese aire está ocupada. El máximo
+depende de la temperatura y crece deprisa: la presión de saturación casi se duplica entre 20 y 30 °C
+[FAO-56, ecuación 11].
+
+Por eso un aire de fuera a 30 °C y 80 % de humedad relativa tiene **más** vapor (24,2 g/m³) que uno
+de dentro a 25 °C y 88 % (20,2 g/m³), aunque su número de humedad relativa sea menor. Abrir en ese
+momento con intención de secar moja más.
+
+La comparación se hace con `vapour_density(t, rh)`, que es la presión de saturación por la humedad
+relativa dividida por la constante del vapor y la temperatura absoluta. La decisión lleva un margen
+de 0,5 g/m³ a favor de abrir, del orden del error de una sonda de humedad: por debajo de eso no se
+sabe de qué lado está la diferencia, y dejar la humedad alta tiene un coste —el índice fúngico sube—
+que meter unas décimas de gramo no tiene.

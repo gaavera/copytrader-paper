@@ -376,3 +376,22 @@ def test_an_incomplete_context_refuses_to_decide(setpoints: Setpoints) -> None:
     """
     with pytest.raises(KeyError):
         supervise({A.HEATING: 1.0}, _context(setpoints, _values(), current={A.HEATING: 0.0}))
+
+
+def test_ventilation_does_not_dry_when_the_air_outside_is_wetter(setpoints: Setpoints) -> None:
+    """Deshumidificar por ventilación depende del vapor absoluto, no de la humedad relativa.
+
+    Con 25 °C y 88 % dentro hay 20,2 g/m³ de vapor; fuera, a 30 °C y 80 %, hay 24,2. Abrir ahí mete
+    cuatro gramos por metro cúbico en vez de sacarlos. El controlador miraba solo la humedad de
+    dentro, que es relativa, y abría igual.
+    """
+    inside = _values(AIR_TEMPERATURE=25.0, RELATIVE_HUMIDITY=88.0)
+    muggy = Outside(temperature=30.0, humidity=80.0, radiation=500.0, wind=2.0)
+    dry = Outside(temperature=12.0, humidity=70.0, radiation=500.0, wind=2.0)
+
+    opened = Controller(setpoints, ControlSettings()).decide(NOON, inside, dry, IDLE, 60.0)
+    assert opened[A.WINDOW].level > 0, "con la noche fría y seca sí hay que abrir"
+
+    shut = Controller(setpoints, ControlSettings()).decide(NOON, inside, muggy, IDLE, 60.0)
+    assert shut[A.WINDOW].level == 0, "abrir con el aire de fuera más húmedo moja más"
+    assert shut[A.WINDOW].reason != "", "un cierre sin motivo no se puede auditar"

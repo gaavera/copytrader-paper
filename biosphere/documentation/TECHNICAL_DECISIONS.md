@@ -629,3 +629,58 @@ no saber la temperatura, y el test habría pasado por el motivo equivocado.
 **Y el tope de dosificación, al reiniciar.** Un tope diario que se olvida cuando el proceso se cae y
 vuelve no es un tope. Hay test de que el contador va y vuelve del estado guardado, y de que un
 estado escrito por una versión anterior, sin ese campo, se reanuda en vez de romperse.
+
+## D-47 · Ventilar para secar miraba la humedad equivocada
+
+Siguiendo con la revisión de los lazos de control: la regla de deshumidificación abría la ventana
+cuando la humedad relativa de dentro pasaba de la consigna, **sin mirar el aire de fuera**, aunque
+el dato ya le llegaba al controlador y no lo usaba.
+
+La humedad relativa no sirve para decidir esto. Lo que se intercambia al abrir es vapor, y el vapor
+va de donde hay más a donde hay menos en términos absolutos:
+
+| Dentro | Fuera | Vapor dentro | Vapor fuera | Abrir |
+|---|---|---|---|---|
+| 25 °C, 88 % | 12 °C, 70 % | 20,2 g/m³ | 7,5 g/m³ | seca |
+| 25 °C, 88 % | 30 °C, 80 % | 20,2 g/m³ | 24,2 g/m³ | **moja más** |
+| 25 °C, 88 % | 28 °C, 95 % | 20,2 g/m³ | 25,8 g/m³ | **moja más** |
+| 25 °C, 88 % | 35 °C, 40 % | 20,2 g/m³ | 15,8 g/m³ | seca |
+
+En un día cálido y húmedo abría igual y metía cuatro gramos de agua por metro cúbico en lugar de
+sacarlos.
+
+**El sesgo del margen es deliberado, y va a favor de abrir.** Solo se renuncia a ventilar cuando
+fuera hay *claramente* más vapor, no cuando la diferencia cabe en el error de la sonda —con ±3 % de
+humedad relativa a 25 °C son 0,69 g/m³—. Dejar la humedad alta alimenta el hongo, mientras que
+meter unas décimas de gramo no le hace nada al cultivo: ante la duda se ventila.
+
+**Un test que ya existía hizo su trabajo.** El primer intento no tenía histéresis en esa comparación
+y `test_humid_night_opens_window_without_chattering` cazó el parpadeo al instante: en su escenario
+el vapor de dentro (10,90 g/m³) y el de fuera (10,68) casi coinciden, y la ventana se abría y se
+cerraba 39 veces en 40 pasos. El segundo intento, con el margen al revés, dejaba de ventilar en ese
+mismo caso dudoso, y el test lo cazó también.
+
+**`psychrometrics` se mueve de `models` a `core`.** Es física pura, sin más dependencia que `math`,
+y `automation` solo puede importar `core`. Antes que debilitar las reglas de dependencia o duplicar
+la fórmula —dos copias de una ecuación se desincronizan—, el módulo pasa a donde le corresponde:
+junto a las variables y los actuadores, que también son vocabulario común. Siete ficheros actualizan
+el import; los tests dicen que el movimiento no cambió nada más.
+
+## D-46 · La interfaz escondía la mitad del motivo
+
+(Publicado en el commit anterior; la ficha se escribe aquí.)
+
+La pantalla de automatización enseñaba **solo la primera nota** de cada equipo. El supervisor
+encadena límites y el que manda suele ser el último: con 45 °C y una racha de 18 m/s apunta
+«Ventilación forzada: 40 °C o más» y «Viento superior a 15 m/s», y la ventana acaba al 10 %. Se
+leía que la ventilación estaba forzada mientras se veía la ventana casi cerrada, y **el motivo que
+explica la contradicción era justo el que no se veía**. Ahora se enseñan todas.
+
+El test inyecta los dos motivos en la respuesta en vez de provocarlos en el simulador: lo que se
+comprueba es que la interfaz no esconde lo que la API sí le da, y eso no depende de la física.
+
+**El formulario de siembra admitía lo que la API rechaza:** una densidad de 0 o de 99 plantas por
+m². La API valida el rango y contesta 422, así que nunca llegó a crearse nada incorrecto, pero el
+usuario recibía el mensaje de Pydantic, en inglés y con el nombre interno del campo, en una
+aplicación que está entera en español. Comprobar el mismo rango en el cliente **no sustituye a la
+validación del servidor: la evita.**

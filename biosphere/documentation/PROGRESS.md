@@ -113,10 +113,12 @@ la capa de proyección.
 **El camino de una orden peligrosa ya está probado entero** (D-45): se pide, se registra, el equipo
 no se mueve y el motivo llega a la base de datos.
 
-**Lo que las pruebas de pantalla no cubren todavía:** solo comprueban que cada pantalla se dibuja
-entera y sin huecos disfrazados. No tocan ningún formulario salvo el de acceso, así que **crear un
-ciclo o cambiar una consigna desde la interfaz** siguen sin prueba de navegador, y tampoco se ha
-comprobado en pantalla que el motivo de un rechazo se vea donde el operador lo tiene que leer.
+**Lo que las pruebas de pantalla cubren ya:** que las once se dibujan sin huecos disfrazados, que
+sin sesión no se ve nada, que el sondeo no deja datos viejos, que **se ven todos los motivos de
+seguridad** y que **sembrar un ciclo** funciona y rechaza una densidad fuera de rango (D-46).
+
+**Lo que sigue sin prueba de navegador:** cambiar una consigna de control, aprobar o rechazar una
+propuesta desde la pantalla, y registrar una calibración.
 
 **Lo que está construido y no enganchado:** la vigilancia de sensores vive en un experimento que se
 ejecuta a mano. Engancharla al motor exige decidir antes qué se hace con una alarma, y eso toca al
@@ -133,8 +135,9 @@ elige pasarela ni manda latido: usa siempre la simulada. El frontend todavía no
 calibración ni permite registrar una.
 
 **Revisión científica pendiente.** D-32 cubrió los cuatro modelos de proceso, D-33 el lazo de
-calefacción y D-44 el supervisor de seguridad, donde salieron tres huecos. Quedan por revisar con el
-mismo criterio los demás lazos de control y la capa de proyección.
+calefacción, D-44 el supervisor de seguridad (tres huecos) y D-47 el lazo de humedad, que decidía
+con la humedad relativa cuando lo que gobierna el intercambio es el vapor absoluto. Quedan el lazo
+de riego, el de luz, el de dosificación de ácido y la capa de proyección.
 
 ## 6. Registro de avance
 
@@ -160,6 +163,8 @@ mismo criterio los demás lazos de control y la capa de proyección.
 | 2026-12 | 5.4 Equipo | Agente de la placa con interbloqueos propios probado contra mosquitto; firmware ESP32 escrito y declarado sin probar; 300 tests |
 | 2026-12 | 6.1 Diseño | Bloques al azar, unidad experimental frente a submuestra y diferencia detectable con la t no central; 311 tests |
 | 2026-12 | Revisión de 5.2-5.4 | La parada llega al agente real, latido, reconexión, perro guardián por separado y rearme; 321 tests |
+| 2026-12 | Ventilar para secar | El lazo de humedad decidía con humedad relativa: en un día cálido y húmedo abría y metía 4 g/m³ de agua en vez de sacarlos. psychrometrics pasa a core |
+| 2026-12 | Motivos visibles | La pantalla enseñaba solo el primer límite de seguridad de cada equipo; el formulario de siembra admitía densidades que la API rechaza |
 | 2026-12 | Orden peligrosa probada entera | Calefacción pedida a 36 °C: registrada, no aplicada y con el motivo en la base de datos; comprobado puenteando el supervisor |
 | 2026-12 | Supervisor revisado | Tres huecos medidos y tapados: ácido sin tope ni atadura al riego, sin ventilación forzada con calor extremo, y el tope de riego acotado y medido |
 | 2026-12 | Pantallas en navegador | Las once pantallas probadas con Chromium contra la API real; un defecto de accesibilidad en el formulario de acceso y un test propio que no probaba nada |

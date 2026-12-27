@@ -12,7 +12,7 @@ from typing import NamedTuple
 
 from biosphere.core.ports import WeatherSample
 from biosphere.core.provenance import Provenance
-from biosphere.models.psychrometrics import saturation_pressure
+from biosphere.core.psychrometrics import saturation_pressure
 
 PROVIDER = "sintético"
 

@@ -9,8 +9,7 @@ from dataclasses import dataclass
 from typing import NamedTuple, Self
 
 from biosphere.core.crops import CropProfile
-from biosphere.models.dynamics import StateSpec, integrate
-from biosphere.models.psychrometrics import (
+from biosphere.core.psychrometrics import (
     CO2_KG_PER_PPM,
     LATENT_HEAT,
     VAPOUR_GAS_CONSTANT,
@@ -18,6 +17,7 @@ from biosphere.models.psychrometrics import (
     saturation_pressure,
     vapour_density,
 )
+from biosphere.models.dynamics import StateSpec, integrate
 from biosphere.models.registry import SystemCard, register
 
 MODEL_VERSION = "invernadero-1.0"

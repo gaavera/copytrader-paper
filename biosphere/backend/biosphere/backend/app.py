@@ -43,6 +43,7 @@ from biosphere.core.actuators import ACTUATORS, ActuatorType, ControlMode, Devic
 from biosphere.core.crops import CropProfile
 from biosphere.core.ports import CommandOrigin
 from biosphere.core.provenance import Provenance
+from biosphere.core.psychrometrics import vapour_pressure_deficit
 from biosphere.core.variables import VARIABLES, Variable
 from biosphere.database.passwords import hash_password
 from biosphere.database.queue import Counts, counts, enqueue
@@ -67,7 +68,6 @@ from biosphere.database.schema import (
 from biosphere.intelligence.narrative import narrate, publish
 from biosphere.iot import calibration as metrology
 from biosphere.models.greenhouse import MODEL_VERSION
-from biosphere.models.psychrometrics import vapour_pressure_deficit
 from biosphere.simulation.scenarios import Result, Scenario, Tariffs, run_scenario
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.exceptions import RequestValidationError

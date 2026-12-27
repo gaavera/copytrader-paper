@@ -7,6 +7,7 @@ from enum import StrEnum
 
 from biosphere.core.actuators import ActuatorType
 from biosphere.core.ports import WeatherSample
+from biosphere.core.psychrometrics import CO2_KG_PER_PPM, relative_humidity
 from biosphere.core.variables import VARIABLES, Variable
 from biosphere.models.greenhouse import (
     PAR_UMOL_PER_J,
@@ -18,7 +19,6 @@ from biosphere.models.greenhouse import (
     Structure,
     step,
 )
-from biosphere.models.psychrometrics import CO2_KG_PER_PPM, relative_humidity
 
 
 class Fault(StrEnum):

@@ -21,6 +21,7 @@ from pathlib import Path
 import numpy as np
 from biosphere.core.crops import CropProfile
 from biosphere.core.provenance import Quality
+from biosphere.core.psychrometrics import saturation_density
 from biosphere.core.variables import Variable
 from biosphere.intelligence.anomaly import (
     Audit,
@@ -40,7 +41,6 @@ from biosphere.models.greenhouse import (
     step,
 )
 from biosphere.models.numerics import Array
-from biosphere.models.psychrometrics import saturation_density
 from biosphere.simulation.weather import SyntheticWeather
 
 ROOT = Path(__file__).parents[3]

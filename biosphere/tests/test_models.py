@@ -4,6 +4,7 @@ import math
 
 import pytest
 from biosphere.core.crops import CropProfile
+from biosphere.core.psychrometrics import saturation_pressure, vapour_pressure_deficit
 from biosphere.models.greenhouse import (
     CropParameters,
     Inputs,
@@ -14,7 +15,6 @@ from biosphere.models.greenhouse import (
     step,
     water_stress,
 )
-from biosphere.models.psychrometrics import saturation_pressure, vapour_pressure_deficit
 from biosphere.models.risk import advance_fungal_index
 from conftest import ROOT
 from yaml import safe_load

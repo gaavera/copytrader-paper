@@ -10,6 +10,7 @@ from biosphere.automation.safety import SafetyContext, supervise
 from biosphere.automation.settings import ControlSettings, Setpoints
 from biosphere.core.actuators import ACTUATORS, ActuatorType
 from biosphere.core.crops import CropProfile
+from biosphere.core.psychrometrics import CO2_KG_PER_PPM, relative_humidity, saturation_pressure
 from biosphere.models.greenhouse import (
     CropParameters,
     Fluxes,
@@ -20,7 +21,6 @@ from biosphere.models.greenhouse import (
     initial_state,
     step,
 )
-from biosphere.models.psychrometrics import CO2_KG_PER_PPM, relative_humidity, saturation_pressure
 from biosphere.models.risk import WET_HUMIDITY, advance_fungal_index
 from biosphere.simulation.plant import true_values
 from pydantic import BaseModel, ConfigDict, Field
