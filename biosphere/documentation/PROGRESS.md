@@ -135,9 +135,11 @@ elige pasarela ni manda latido: usa siempre la simulada. El frontend todavía no
 calibración ni permite registrar una.
 
 **Revisión científica pendiente.** D-32 cubrió los cuatro modelos de proceso, D-33 el lazo de
-calefacción, D-44 el supervisor de seguridad (tres huecos) y D-47 el lazo de humedad, que decidía
-con la humedad relativa cuando lo que gobierna el intercambio es el vapor absoluto. Quedan el lazo
-de riego, el de luz, el de dosificación de ácido y la capa de proyección.
+calefacción, D-44 el supervisor de seguridad (tres huecos), D-47 el lazo de humedad —que decidía
+con la humedad relativa cuando lo que gobierna el intercambio es el vapor absoluto— y D-48 el de pH,
+que contaba su pulso con lo que pedía en vez de con lo que se aplicaba. El de riego se revisó sin
+encontrar nada: la histéresis, el lavado de sales y la restricción nocturna están bien planteados.
+Quedan el lazo de luz y la capa de proyección.
 
 ## 6. Registro de avance
 
@@ -163,6 +165,7 @@ de riego, el de luz, el de dosificación de ácido y la capa de proyección.
 | 2026-12 | 5.4 Equipo | Agente de la placa con interbloqueos propios probado contra mosquitto; firmware ESP32 escrito y declarado sin probar; 300 tests |
 | 2026-12 | 6.1 Diseño | Bloques al azar, unidad experimental frente a submuestra y diferencia detectable con la t no central; 311 tests |
 | 2026-12 | Revisión de 5.2-5.4 | La parada llega al agente real, latido, reconexión, perro guardián por separado y rearme; 321 tests |
+| 2026-12 | Pulso de ácido | El lazo de pH agotaba su pulso contra una bomba que el supervisor tenía parada y descansaba media hora sin haber dosificado |
 | 2026-12 | Ventilar para secar | El lazo de humedad decidía con humedad relativa: en un día cálido y húmedo abría y metía 4 g/m³ de agua en vez de sacarlos. psychrometrics pasa a core |
 | 2026-12 | Motivos visibles | La pantalla enseñaba solo el primer límite de seguridad de cada equipo; el formulario de siembra admitía densidades que la API rechaza |
 | 2026-12 | Orden peligrosa probada entera | Calefacción pedida a 36 °C: registrada, no aplicada y con el motivo en la base de datos; comprobado puenteando el supervisor |

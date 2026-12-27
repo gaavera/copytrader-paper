@@ -84,7 +84,7 @@ class Controller:
         if t is not None:
             self._climate(out, t, values[V.RELATIVE_HUMIDITY], outside, levels, day, dt)
         self._irrigation(out, values, day)
-        self._acid(out, values[V.PH], dt)
+        self._acid(out, values[V.PH], dt, levels[A.PH_DOSING] > 0)
         self._lights(out, now, par)
         return out
 
@@ -187,15 +187,22 @@ class Controller:
                 f"EC de {_num(ec, 2)} mS/cm, {why} del máximo de {_num(sp.ec[1])}",
             )
 
-    def _acid(self, out: dict[A, Decision], ph: float | None, dt: float) -> None:
-        """Pulsos de hasta 5 min separados 30 min para que la solución se mezcle."""
+    def _acid(self, out: dict[A, Decision], ph: float | None, dt: float, dosing: bool) -> None:
+        """Pulsos de hasta 5 min separados 30 min para que la solución se mezcle.
+
+        El pulso se mide por lo que **se aplicó**, no por lo que se pidió: `dosing` dice si la bomba
+        estuvo en marcha de verdad en el paso anterior. El supervisor puede cortar la orden —sin
+        riego no se dosifica, y hay tope diario—, y contando lo pedido el controlador se iba a
+        descansar media hora creyendo haber corregido un pH que seguía alto. Medido: con el sustrato
+        empapado pedía cinco minutos de ácido, no se aplicaba ninguno y descansaba igual.
+        """
         self._acid_rest = max(0.0, self._acid_rest - dt)
         if ph is None:
             self._acid_seconds = 0.0
             return
         high = self.setpoints.ph[1] - 0.1
         dose = ph > high and self._acid_rest <= 0 and self.settings.dosing_enabled
-        self._acid_seconds = self._acid_seconds + dt if dose else 0.0
+        self._acid_seconds = self._acid_seconds + dt if dose and dosing else 0.0
         if self._acid_seconds >= min(300.0, 60 + 600 * (ph - high)):
             self._acid_seconds, self._acid_rest = 0.0, 1800.0
         out[A.PH_DOSING] = Decision(

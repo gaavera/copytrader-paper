@@ -31,6 +31,7 @@ son propiedades que deben cumplirse por física, por matemáticas o por segurida
 | Formato de la interfaz | Un hueco de datos no se disfraza de medida: ni «— %», ni «−—», ni «Invalid Date»; el menos tipográfico se queda | `frontend/tests/format.test.ts` |
 | Errores de la API | Un error sin detalle no enseña «undefined», y la validación de FastAPI se lee como una frase | `frontend/tests/api.test.ts` |
 | Motivos de seguridad en pantalla | Se ven todos los límites aplicados, no solo el primero, y el formulario de siembra no admite lo que la API rechaza | `frontend/tests/screens.test.ts` |
+| Pulso de ácido | El pulso cuenta lo que se dosificó y no lo que se pidió, así que un corte del supervisor no lo manda a descansar | `tests/test_automation.py` |
 | Ventilar para secar | No se abre cuando el aire de fuera tiene más vapor, y la decisión no parpadea cuando dentro y fuera se cruzan | `tests/test_automation.py` |
 | Orden peligrosa de extremo a extremo | Un operador pide calefacción a 36 °C: la orden se registra, el equipo no se mueve y el motivo llega a la base de datos | `tests/test_engine.py` |
 | Topes del supervisor | El ácido va atado al riego y con tope diario, el calor extremo fuerza ventilación, el viento la recorta, y un contexto incompleto no decide | `tests/test_automation.py` |

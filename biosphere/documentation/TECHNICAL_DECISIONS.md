@@ -684,3 +684,26 @@ m². La API valida el rango y contesta 422, así que nunca llegó a crearse nada
 usuario recibía el mensaje de Pydantic, en inglés y con el nombre interno del campo, en una
 aplicación que está entera en español. Comprobar el mismo rango en el cliente **no sustituye a la
 validación del servidor: la evita.**
+
+## D-48 · El controlador creía haber dosificado lo que el supervisor le cortó
+
+Siguiendo con los lazos: el de pH dosifica ácido en pulsos de hasta cinco minutos separados por
+media hora, para que la solución se mezcle antes de volver a medir. El contador del pulso avanzaba
+con lo que el controlador **pedía**, no con lo que llegaba a la bomba.
+
+Esos dos números no son el mismo. El supervisor puede cortar la dosificación —sin riego no se
+dosifica, y desde D-44 hay tope diario—, y entonces el controlador agotaba su pulso contra una
+bomba parada y se iba a descansar media hora convencido de haber corregido un pH que seguía alto.
+
+**Medido con el sustrato empapado**, que es cuando no se riega: en cuarenta minutos el controlador
+dio diez órdenes de dosificar, **se aplicaron cero**, y se quedaron 29 minutos de descanso
+pendientes. El pH no se movió y el lazo estaba esperando a que hiciera efecto algo que nunca
+ocurrió.
+
+El arreglo es pequeño porque el dato ya estaba a mano: `decide` recibe los niveles actuales de los
+actuadores, que son justamente lo aplicado. El pulso ahora cuenta esos. Si el supervisor mantiene
+cortada la bomba, el controlador sigue pidiendo en vez de callarse, que es lo correcto: el pH
+sigue alto y hay que corregirlo en cuanto se pueda.
+
+Vale como patrón general: **un lazo que lleva estado interno no puede medirlo con sus propias
+intenciones cuando hay alguien por encima que puede decir que no.**

@@ -395,3 +395,29 @@ def test_ventilation_does_not_dry_when_the_air_outside_is_wetter(setpoints: Setp
     shut = Controller(setpoints, ControlSettings()).decide(NOON, inside, muggy, IDLE, 60.0)
     assert shut[A.WINDOW].level == 0, "abrir con el aire de fuera más húmedo moja más"
     assert shut[A.WINDOW].reason != "", "un cierre sin motivo no se puede auditar"
+
+
+def test_the_acid_pulse_counts_what_was_dosed_not_what_was_asked(setpoints: Setpoints) -> None:
+    """El supervisor puede cortar la dosificación, y el controlador tiene que enterarse.
+
+    Sin riego no se dosifica ácido, y hay tope diario. Contando lo pedido en vez de lo aplicado, el
+    controlador agotaba su pulso de cinco minutos y se iba a descansar media hora creyendo haber
+    corregido un pH que seguía alto. Medido antes del arreglo: cuarenta minutos, diez órdenes, cero
+    dosificaciones y treinta minutos de descanso.
+    """
+    high = _values(PH=setpoints.ph[1] + 0.7, SUBSTRATE_MOISTURE=90.0)
+    levels = dict(IDLE)  # la bomba nunca llega a moverse: el supervisor la corta
+
+    controller = Controller(setpoints, ControlSettings())
+    asked = sum(controller.decide(NOON, high, SUNNY, levels, 60.0)[A.PH_DOSING].level for _ in range(40))
+    assert asked == 40, "si el pH sigue alto y nada se dosifica, hay que seguir pidiéndolo"
+
+    # Y cuando la bomba sí se mueve, el pulso se agota y viene el descanso.
+    moving = Controller(setpoints, ControlSettings())
+    levels_on = dict(IDLE)
+    pulses = []
+    for _ in range(12):
+        level = moving.decide(NOON, high, SUNNY, levels_on, 60.0)[A.PH_DOSING].level
+        pulses.append(level)
+        levels_on[A.PH_DOSING] = level
+    assert sum(pulses) < 12, "con la bomba funcionando el pulso tiene que acabarse"
