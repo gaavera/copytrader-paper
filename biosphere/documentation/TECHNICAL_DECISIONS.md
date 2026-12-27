@@ -763,3 +763,26 @@ interfaz con su motivo.** Un número con un 60 % de error se lee como una predic
 **Con esto se cierra la revisión científica entera**: los cuatro modelos de proceso (D-32), el lazo
 de calefacción (D-33), el supervisor de seguridad (D-44), los lazos de humedad, pH y luz (D-47 a
 D-49) y la capa de proyección.
+
+## D-51 · Ordenar un equipo a mano, probado en el navegador
+
+Quedaba sin prueba de navegador el camino más delicado de la aplicación: que una persona ordene algo
+a un equipo físico. Ahora hay un test que inicia sesión, pone el modo manual, pulsa el botón de un
+equipo, lee el diálogo de confirmación y confirma.
+
+Comprueba dos cosas que no son decoración. La primera, que el diálogo dice que la orden queda
+registrada con el usuario y que **el supervisor de seguridad puede modificarla**: un operador que no
+lee eso no entiende por qué su orden sale recortada, y es la advertencia que conecta la interfaz con
+los límites de seguridad. La segunda, que la orden llega de verdad.
+
+**La primera versión de esa segunda comprobación no probaba nada.** Buscaba la palabra «admin» en la
+pantalla, y la cabecera lleva el usuario de la sesión siempre: pasaba igual sin haber ordenado nada.
+Se vio comparando la pantalla antes y después de pulsar. Ahora cuenta las órdenes de origen
+`user` antes y después, y exige exactamente una más.
+
+Verificado en los dos sentidos, como manda el procedimiento: quitando el aviso del supervisor del
+diálogo el test falla, y haciendo que «Confirmar» cierre el diálogo sin mandar la orden, también.
+
+Es la segunda vez en esta revisión que un test que escribí pasaba sin comprobar nada (la otra fue la
+carrera del sondeo, D-42). Las dos veces el fallo fue el mismo: **comprobar algo que ya era cierto
+antes de la acción.**

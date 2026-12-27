@@ -245,3 +245,76 @@ describe("formulario de ciclo", () => {
     await page.close();
   });
 });
+
+/** Cambia el modo de control usando la sesión de la página, que ya lleva la cookie. */
+async function mode(page: Page, wanted: "manual" | "assisted" | "automatic"): Promise<number> {
+  const id = await page.evaluate(async () => {
+    const list = await fetch("/api/v1/greenhouses").then((r) => r.json());
+    return list[0].id as number;
+  });
+  const status = await page.evaluate(
+    async ([gid, m]) =>
+      (
+        await fetch(`/api/v1/greenhouses/${gid}/control/mode`, {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ mode: m }),
+        })
+      ).status,
+    [id, wanted] as [number, string],
+  );
+  assert.equal(status, 200, `no se pudo poner el modo ${wanted}`);
+  return id;
+}
+
+describe("ordenar un equipo a mano", () => {
+  it("pide confirmación, avisa del supervisor y deja la orden registrada", async () => {
+    const page = await signedIn();
+    try {
+      const greenhouse = await mode(page, "manual");
+      const counted = async () =>
+        page.evaluate(async (gid) => {
+          const rows = await fetch(`/api/v1/greenhouses/${gid}/commands?limit=50`).then((r) => r.json());
+          return rows.filter((row: { origin: string }) => row.origin === "user").length;
+        }, greenhouse);
+      const before_ = await counted();
+      await page.goto(`${BASE}/automatizacion`, { waitUntil: "networkidle" });
+
+      const toggle = page.getByRole("button", { name: /^(Encender|Apagar)$/ }).first();
+      const asked = (await toggle.innerText()).trim();
+      await toggle.click();
+
+      // El diálogo no es decoración: dice que la orden queda con el usuario y que el supervisor
+      // puede modificarla. Un operador que no lee eso no sabe por qué su orden sale recortada.
+      const dialog = page.getByRole("dialog");
+      await dialog.waitFor({ state: "visible", timeout: 5_000 });
+      const warning = await dialog.innerText();
+      assert.match(warning, /supervisor de seguridad/, "el diálogo tiene que nombrar al supervisor");
+      assert.match(warning, /registrada con tu usuario/);
+
+      await dialog.getByRole("button", { name: "Confirmar" }).click();
+      await dialog.waitFor({ state: "detached", timeout: 10_000 });
+
+      // Y queda constancia de quién la ordenó. Mirar si pone «admin» en algún sitio no serviría:
+      // la cabecera lleva el usuario de la sesión siempre, así que esa comprobación pasaría sin
+      // haber ordenado nada. Se cuentan las órdenes del usuario antes y después.
+      const mine = async () =>
+        page.evaluate(async (gid) => {
+          const rows = await fetch(`/api/v1/greenhouses/${gid}/commands?limit=50`).then((r) => r.json());
+          return rows.filter((row: { origin: string }) => row.origin === "user").length;
+        }, greenhouse);
+      let now = before_;
+      for (let wait = 0; wait < 10 && now === before_; wait += 1) {
+        await page.waitForTimeout(1_000);
+        now = await mine();
+      }
+      assert.equal(now, before_ + 1, `la orden de "${asked}" no quedó registrada como del usuario`);
+
+      const body = await page.locator("body").innerText();
+      for (const bad of NEVER) assert.ok(!body.includes(bad), `se ve "${bad}" tras ordenar`);
+    } finally {
+      await mode(page, "automatic").catch(() => {});
+      await page.close();
+    }
+  });
+});

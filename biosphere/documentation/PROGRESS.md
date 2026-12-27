@@ -117,8 +117,12 @@ no se mueve y el motivo llega a la base de datos.
 sin sesión no se ve nada, que el sondeo no deja datos viejos, que **se ven todos los motivos de
 seguridad** y que **sembrar un ciclo** funciona y rechaza una densidad fuera de rango (D-46).
 
-**Lo que sigue sin prueba de navegador:** cambiar una consigna de control, aprobar o rechazar una
-propuesta desde la pantalla, y registrar una calibración.
+**Lo que sigue sin prueba de navegador:** cambiar una consigna de control, y aprobar o rechazar una
+propuesta desde la pantalla. Esta última necesita que el controlador proponga algo, y en el
+invernadero de pruebas no propone nada porque todo está en consigna; hacerlo pediría provocar la
+situación a propósito. Registrar una calibración tampoco se prueba, pero por otro motivo: esa
+pantalla no existe todavía. Sí está probado ordenar un equipo a mano (D-51), que es el camino más
+delicado.
 
 **Lo que está construido y no enganchado:** la vigilancia de sensores vive en un experimento que se
 ejecuta a mano. Engancharla al motor exige decidir antes qué se hace con una alarma, y eso toca al
@@ -166,6 +170,7 @@ cosecha a 119 días vista. **La revisión científica queda cerrada.**
 | 2026-12 | 5.4 Equipo | Agente de la placa con interbloqueos propios probado contra mosquitto; firmware ESP32 escrito y declarado sin probar; 300 tests |
 | 2026-12 | 6.1 Diseño | Bloques al azar, unidad experimental frente a submuestra y diferencia detectable con la t no central; 311 tests |
 | 2026-12 | Revisión de 5.2-5.4 | La parada llega al agente real, latido, reconexión, perro guardián por separado y rearme; 321 tests |
+| 2026-12 | Orden manual probada | Confirmar un equipo en el navegador, con el aviso del supervisor; la primera versión del test pasaba sin comprobar nada |
 | 2026-12 | Techo de la cosecha | La proyección extrapolaba a 119 días una recta ajustada con siete, con un error medido de hasta el −64 %; ahora no publica cifra más allá de 14 días |
 | 2026-12 | Lazo de luz | Mismo fallo que el de pH, y el descuento de las lámparas estaba escrito a mano en vez de salir de su potencia declarada |
 | 2026-12 | Pulso de ácido | El lazo de pH agotaba su pulso contra una bomba que el supervisor tenía parada y descansaba media hora sin haber dosificado |
