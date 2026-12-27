@@ -707,3 +707,31 @@ sigue alto y hay que corregirlo en cuanto se pueda.
 
 Vale como patrón general: **un lazo que lleva estado interno no puede medirlo con sus propias
 intenciones cuando hay alguien por encima que puede decir que no.**
+
+## D-49 · El mismo fallo en el lazo de luz, y un número mágico de propina
+
+Buscando en el lazo de iluminación el patrón de D-48 —estado interno medido con las propias
+intenciones— estaba allí, igual. Para saber cuánta luz natural hay, el controlador resta de la
+lectura lo que aportan sus lámparas; decidía ese descuento por lo que había ordenado, no por lo que
+estaba encendido. Un corte del supervisor —el equipo desactivado, o los diez minutos mínimos entre
+arranques que tiene la iluminación— le hacía restar una luz que no estaba ahí y creer el día más
+oscuro de lo que era.
+
+El test que lo vigila usa una lectura de 480 µmol/m²/s, elegida en la frontera: entera pasa del
+umbral de 350 y no hacen falta lámparas; descontando los 150 que aportan, quedan 330 y sí hacen
+falta. Así la decisión depende solo de si se descuenta o no.
+
+**El 150 estaba escrito a mano.** Cuadra con los 60 W/m² eléctricos que declara la ficha del equipo
+a 2,5 µmol/J, que es la eficacia típica de un LED hortícola, pero esa correspondencia no estaba en
+ningún sitio: era una coincidencia documental. Ahora la aportación se calcula desde la potencia
+declarada, con la eficacia como constante nombrada, y hay un test que ata las dos cifras. Si alguien
+cambia las lámparas en la ficha, la estimación de luz natural se mueve con ellas en vez de quedarse
+desfasada en silencio.
+
+**Con esto se cierra la revisión de los lazos de control.** Resumen de lo que encontró: el de
+calefacción ya estaba revisado (D-33), el de riego está bien planteado —histéresis, lavado de sales
+por exceso de EC y restricción nocturna—, el de humedad decidía con la magnitud equivocada (D-47), y
+el de pH y el de luz medían su estado interno con lo que pedían en vez de con lo que se aplicaba
+(D-48 y este). Dos de los cinco tenían el mismo fallo de fondo, lo que sugiere mirarlo en cualquier
+lazo que se añada: **si hay alguien por encima que puede decir que no, el estado se mide por lo
+aplicado.**

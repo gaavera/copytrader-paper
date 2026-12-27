@@ -6,6 +6,7 @@ from datetime import date, datetime
 from typing import NamedTuple
 
 from biosphere.automation.settings import ControlSettings, Setpoints
+from biosphere.core.actuators import ACTUATORS
 from biosphere.core.actuators import ActuatorType as A
 from biosphere.core.ports import CommandOrigin
 from biosphere.core.psychrometrics import vapour_density
@@ -46,6 +47,11 @@ class Controller:
     #: sonda, que con ±3 % a 25 °C son 0,69 g/m³. El margen también evita que la ventana se abra y
     #: se cierre en cada paso cuando el vapor de dentro y el de fuera se cruzan.
     DRYING_MARGIN = 0.0005  # kg/m³
+    #: Eficacia de las lámparas, en µmol de PAR por julio eléctrico. Valor típico de un LED
+    #: hortícola. Con ella, su aportación se deduce de la potencia declarada en la ficha del equipo
+    #: en vez de ir escrita a mano: antes había un 150 suelto que cuadraba con los 60 W/m² de esa
+    #: ficha, y habría quedado desfasado en silencio en cuanto alguien cambiara las lámparas.
+    LAMP_EFFICACY = 2.5  # µmol/J
 
     def __init__(self, setpoints: Setpoints, settings: ControlSettings) -> None:
         self.setpoints, self.settings = setpoints, settings
@@ -85,7 +91,7 @@ class Controller:
             self._climate(out, t, values[V.RELATIVE_HUMIDITY], outside, levels, day, dt)
         self._irrigation(out, values, day)
         self._acid(out, values[V.PH], dt, levels[A.PH_DOSING] > 0)
-        self._lights(out, now, par)
+        self._lights(out, now, par, levels[A.LIGHTING] > 0)
         return out
 
     def _climate(
@@ -209,7 +215,14 @@ class Controller:
             float(dose), CommandOrigin.RULE, f"pH {_num(ph, 2)}; se corrige por encima de {_num(high, 2)}"
         )
 
-    def _lights(self, out: dict[A, Decision], now: datetime, par: float | None) -> None:
+    def _lights(self, out: dict[A, Decision], now: datetime, par: float | None, lit: bool) -> None:
+        """`lit` dice si las lámparas estaban encendidas **de verdad** en el paso anterior.
+
+        Hace falta para descontar su aportación de la lectura y quedarse con la luz natural. Con lo
+        que el controlador decidió en vez de con lo aplicado, un corte del supervisor —el equipo
+        desactivado, o los diez minutos mínimos entre arranques— le hacía restar una luz que no
+        estaba ahí y creer que el día era más oscuro de lo que era.
+        """
         if par is None:
             self._lighting = False
             return
@@ -217,7 +230,8 @@ class Controller:
         # Fracción de la luz diaria que debería haberse recibido a esta hora (media senoide 6-20 h)
         due = self.setpoints.dli * (1 - math.cos(math.pi * _clip((hour - 6) / 14))) / 2
         behind = due - self.light_integral
-        natural = par - (150 if self._lighting else 0)
+        lamps = ACTUATORS[A.LIGHTING].electric_w_m2 * self.LAMP_EFFICACY
+        natural = par - (lamps if lit else 0)
         window = 6 <= hour < 20 and self.settings.lighting_enabled
         self._lighting = window and natural < 350 and (behind > 1.0 or (self._lighting and behind > 0))
         out[A.LIGHTING] = Decision(

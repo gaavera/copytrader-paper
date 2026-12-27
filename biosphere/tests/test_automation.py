@@ -421,3 +421,38 @@ def test_the_acid_pulse_counts_what_was_dosed_not_what_was_asked(setpoints: Setp
         pulses.append(level)
         levels_on[A.PH_DOSING] = level
     assert sum(pulses) < 12, "con la bomba funcionando el pulso tiene que acabarse"
+
+
+def test_lamps_are_discounted_only_when_they_were_really_on(setpoints: Setpoints) -> None:
+    """Para saber cuánta luz natural hay se resta la de las lámparas, si estaban encendidas.
+
+    Con lo que el controlador decidió en vez de con lo aplicado, un corte del supervisor le hacía
+    restar una luz que no estaba ahí: creía el día más oscuro de lo que era y mantenía la orden de
+    encender. El patrón es el mismo que en el pulso de ácido.
+
+    La lectura de 480 µmol/m²/s está elegida a propósito en la frontera: entera pasa del umbral de
+    350 y no hacen falta lámparas; descontando los 150 que aportan, queda en 330 y sí hacen falta.
+    Así la decisión depende solo de si se descuenta o no, que es lo que se quiere comprobar.
+    """
+    bright = _values(PAR=480.0)
+
+    dark = Controller(setpoints, ControlSettings())
+    dark.resume_day(NOON.date())
+    with_lamps = dark.decide(NOON, bright, SUNNY, dict(IDLE) | {A.LIGHTING: 1.0}, 60.0)
+    assert with_lamps[A.LIGHTING].level == 1, "480 menos los 150 de las lámparas son 330: falta luz"
+
+    unlit = Controller(setpoints, ControlSettings())
+    unlit.resume_day(NOON.date())
+    without = unlit.decide(NOON, bright, SUNNY, dict(IDLE), 60.0)
+    assert without[A.LIGHTING].level == 0, "si estaban apagadas, los 480 son sol y no hay que encender"
+
+
+def test_the_lamp_contribution_follows_the_equipment_sheet(setpoints: Setpoints) -> None:
+    """El descuento sale de la potencia declarada, no de un número escrito a mano.
+
+    Si alguien cambia las lámparas en la ficha del equipo, la estimación de luz natural tiene que
+    moverse con ellas en vez de quedarse desfasada en silencio.
+    """
+    from biosphere.core.actuators import ACTUATORS
+
+    assert ACTUATORS[A.LIGHTING].electric_w_m2 * Controller.LAMP_EFFICACY == pytest.approx(150.0)
