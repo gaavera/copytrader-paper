@@ -735,3 +735,31 @@ el de pH y el de luz medían su estado interno con lo que pedían en vez de con 
 (D-48 y este). Dos de los cinco tenían el mismo fallo de fondo, lo que sugiere mirarlo en cualquier
 lazo que se añada: **si hay alguien por encima que puede decir que no, el estado se mide por lo
 aplicado.**
+
+## D-50 · La cosecha proyectada se extrapolaba a 119 días vista
+
+Último punto de la revisión científica: la capa de proyección. Sus tres limitaciones estaban
+declaradas y eran ciertas —la banda recoge solo la variación del tiempo, el tiempo es sintético, la
+cosecha extrapola—, pero **ninguna decía cuánto**. «Extrapola» describe el método, no el error.
+
+Medido contra simular el plazo entero con el mismo modelo: a 14 días el error va del −20 % en una
+planta joven al +3 % en una hecha; a 30 días, del −38 % al +11 %; a 60, **del −64 % al +18 %**. El
+signo cambia porque el crecimiento es sigmoide, así que no es un sesgo que se pueda corregir con un
+factor. El apartado 30 de SCIENTIFIC_MODELS.md lo desarrolla.
+
+**No era un caso teórico.** El invernadero de los datos iniciales tiene la cosecha a 119 días, y la
+pantalla enseñaba una cifra extrapolada a ese plazo como «cosecha estimada». Lo descubrió el test de
+la API al dejar de pasar: ese caso cae de lleno en la zona mala.
+
+Ahora el campo es opcional y por encima de 14 días vale `None`, con el motivo y su cifra al lado. En
+pantalla se lee «—» y debajo «Quedan 119 días y solo se extrapolan 14: ya a 30 días el error medido
+va del −38 % al +11 %, y crece con el plazo». El primer texto que escribí decía «a ese plazo», que
+se podía leer como si el −38 % fuera el error a 119 días; se corrigió al verlo en pantalla.
+
+Es la misma decisión que en D-41 con el área foliar y la misma que llevó a no publicar el predictor
+de cosecha de la 7.3: **el techo no es una advertencia en la documentación, es un hueco en la
+interfaz con su motivo.** Un número con un 60 % de error se lee como una predicción.
+
+**Con esto se cierra la revisión científica entera**: los cuatro modelos de proceso (D-32), el lazo
+de calefacción (D-33), el supervisor de seguridad (D-44), los lazos de humedad, pH y luz (D-47 a
+D-49) y la capa de proyección.

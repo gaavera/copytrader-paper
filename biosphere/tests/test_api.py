@@ -233,8 +233,14 @@ def test_projection_is_labelled_as_a_prediction(client: TestClient, prepared: in
     assert body["source"] == "predicted"
     assert body["limitations"]
     assert body["biomass"][0]["low"] <= body["biomass"][0]["median"] <= body["biomass"][0]["high"]
-    assert body["fresh_yield"]["median"] > 0
     assert datetime.fromisoformat(body["harvest_on"]) > datetime.fromisoformat(body["issued_at"])
+    # La cosecha del invernadero de prueba queda a más de dos semanas, y a ese plazo extrapolar el
+    # crecimiento de una semana no significa nada: no hay cifra, hay motivo. Antes sí salía cifra.
+    if body["fresh_yield"] is None:
+        assert "error medido" in body["fresh_yield_note"]
+    else:
+        assert body["fresh_yield"]["median"] > 0
+        assert body["fresh_yield_note"] == ""
 
 
 def test_twin_compares_two_scenarios(client: TestClient) -> None:

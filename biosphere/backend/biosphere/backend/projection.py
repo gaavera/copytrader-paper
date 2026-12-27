@@ -27,6 +27,13 @@ from pydantic import BaseModel
 STEP = 120.0
 HORIZON_DAYS = 7
 MEMBERS = 6
+#: Días que se admite extrapolar el crecimiento medio de la proyección hasta la cosecha. Medido
+#: contra simular el plazo entero con el mismo modelo: a 14 días el error va del −20 % en una planta
+#: joven al +3 % en una crecida; a 30 días, del −38 % al +11 %; a 60, del **−64 % al +18 %**. El
+#: signo cambia porque el crecimiento es sigmoide: una semana de planta pequeña no representa la
+#: aceleración que viene, y una de planta hecha no representa la saturación. Más allá del techo no
+#: se publica cifra, igual que la cámara no publica área foliar con el dosel cerrado (D-41).
+EXTRAPOLATION_DAYS = 14
 
 
 class Site(BaseModel):
@@ -98,7 +105,10 @@ class Projection(BaseModel):
     fungal_risk: float  # mediana del índice máximo
     daily_growth: Band
     harvest_on: datetime
-    fresh_yield: Band  # kg/m² en la fecha de cosecha, por extrapolación
+    #: kg/m² en la fecha de cosecha, por extrapolación. None cuando queda demasiado para que
+    #: extrapolar signifique algo; `fresh_yield_note` dice por qué.
+    fresh_yield: Band | None
+    fresh_yield_note: str = ""
     limitations: list[str]
 
 
@@ -117,7 +127,14 @@ def project(
     parameters = CropParameters.from_profile(crop)
     growth = [r.totals.growth_g / HORIZON_DAYS for r in runs]
     remaining = max(0.0, (harvest_on - now).total_seconds() / 86400)
+    extrapolable = remaining <= EXTRAPOLATION_DAYS
     final = [parameters.fresh_yield(state.biomass + g * remaining / 1000) for g in growth]
+    note = (
+        ""
+        if extrapolable
+        else f"Quedan {remaining:.0f} días y solo se extrapolan {EXTRAPOLATION_DAYS}: ya a 30 días "
+        "el error medido va del −38 % al +11 %, y crece con el plazo"
+    )
     return Projection(
         model_version=MODEL_VERSION,
         issued_at=now,
@@ -131,11 +148,13 @@ def project(
         fungal_risk=statistics.median(r.max_fungal_risk for r in runs),
         daily_growth=_band(now, growth),
         harvest_on=harvest_on,
-        fresh_yield=_band(harvest_on, final),
+        fresh_yield=_band(harvest_on, final) if extrapolable else None,
+        fresh_yield_note=note,
         limitations=[
             "La banda solo recoge la variación del tiempo, no el error de los parámetros",
             "El tiempo es sintético, no un pronóstico",
-            "La cosecha extrapola el crecimiento medio de la proyección",
+            f"La cosecha extrapola el crecimiento medio, y solo hasta {EXTRAPOLATION_DAYS} días: "
+            "a 14 el error medido va del −20 % en planta joven al +3 % en planta hecha",
         ],
     )
 

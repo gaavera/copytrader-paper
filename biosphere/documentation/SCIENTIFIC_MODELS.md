@@ -683,3 +683,27 @@ relativa dividida por la constante del vapor y la temperatura absoluta. La decis
 de 0,5 g/m³ a favor de abrir, del orden del error de una sonda de humedad: por debajo de eso no se
 sabe de qué lado está la diferencia, y dejar la humedad alta tiene un coste —el índice fúngico sube—
 que meter unas décimas de gramo no tiene.
+
+## 30. Hasta dónde se puede extrapolar una semana de crecimiento
+
+La proyección simula siete días con el modelo mecanicista y, para dar una cosecha, extrapolaba
+linealmente ese crecimiento medio hasta la fecha prevista. El crecimiento de un cultivo no es
+lineal: es sigmoide, lento al principio, rápido en la fase de expansión foliar y otra vez lento al
+llenar fruto. Extrapolar una recta desde una semana cualquiera hereda el error de esa curva.
+
+Medido contra simular el plazo entero con el mismo modelo, que es la comparación limpia porque
+aísla el efecto de extrapolar:
+
+| Plazo | Planta joven (biomasa 5 g/m²) | Planta hecha (350 g/m²) |
+|---|---|---|
+| 14 días | −20,2 % | +2,7 % |
+| 30 días | −38,0 % | +10,9 % |
+| 60 días | **−63,7 %** | +17,9 % |
+
+**El signo cambia con la fase.** En una planta joven la semana observada no contiene la aceleración
+que viene, y la recta se queda corta; en una planta hecha no contiene la saturación, y se pasa. No
+es un error que se pueda corregir con un factor: depende de dónde esté el cultivo en su curva.
+
+Por eso la cifra solo se publica hasta 14 días, donde el error se parece al de otras magnitudes que
+sí se enseñan. Más allá no se publica número, se publica el motivo con su cifra. En el invernadero
+de prueba, con la cosecha a 119 días, lo que se veía antes era una extrapolación a ese plazo.

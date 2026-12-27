@@ -65,11 +65,19 @@ export default function Intelligence() {
                 unit="g MS/m²·d"
                 note={`entre ${number(projection.data.daily_growth.low, 1)} y ${number(projection.data.daily_growth.high, 1)}`}
               />
+              {/* Sin cifra cuando queda demasiado para que extrapolar signifique algo: el hueco
+                  con su motivo dice más que un número con un 60 % de error. */}
               <Figure
                 label="Cosecha estimada"
-                value={number(projection.data.fresh_yield.median, 1)}
-                unit="kg/m²"
-                note={`para el ${dateTime(projection.data.harvest_on, zone)}`}
+                value={
+                  projection.data.fresh_yield ? number(projection.data.fresh_yield.median, 1) : "—"
+                }
+                unit={projection.data.fresh_yield ? "kg/m²" : ""}
+                note={
+                  projection.data.fresh_yield
+                    ? `para el ${dateTime(projection.data.harvest_on, zone)}`
+                    : projection.data.fresh_yield_note
+                }
               />
               <Figure
                 label="Riesgo de estrés hídrico"

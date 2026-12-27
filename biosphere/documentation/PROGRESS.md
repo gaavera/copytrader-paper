@@ -139,8 +139,8 @@ calefacción, D-44 el supervisor de seguridad (tres huecos), D-47 el lazo de hum
 con la humedad relativa cuando lo que gobierna el intercambio es el vapor absoluto— y D-48 el de pH,
 que contaba su pulso con lo que pedía en vez de con lo que se aplicaba, y D-49 el de luz, con ese
 mismo fallo. El de riego se revisó sin encontrar nada: la histéresis, el lavado de sales y la
-restricción nocturna están bien planteados. **La revisión de los lazos queda cerrada**; falta la
-capa de proyección.
+restricción nocturna están bien planteados. D-50 cerró la capa de proyección, que extrapolaba la
+cosecha a 119 días vista. **La revisión científica queda cerrada.**
 
 ## 6. Registro de avance
 
@@ -166,6 +166,7 @@ capa de proyección.
 | 2026-12 | 5.4 Equipo | Agente de la placa con interbloqueos propios probado contra mosquitto; firmware ESP32 escrito y declarado sin probar; 300 tests |
 | 2026-12 | 6.1 Diseño | Bloques al azar, unidad experimental frente a submuestra y diferencia detectable con la t no central; 311 tests |
 | 2026-12 | Revisión de 5.2-5.4 | La parada llega al agente real, latido, reconexión, perro guardián por separado y rearme; 321 tests |
+| 2026-12 | Techo de la cosecha | La proyección extrapolaba a 119 días una recta ajustada con siete, con un error medido de hasta el −64 %; ahora no publica cifra más allá de 14 días |
 | 2026-12 | Lazo de luz | Mismo fallo que el de pH, y el descuento de las lámparas estaba escrito a mano en vez de salir de su potencia declarada |
 | 2026-12 | Pulso de ácido | El lazo de pH agotaba su pulso contra una bomba que el supervisor tenía parada y descansaba media hora sin haber dosificado |
 | 2026-12 | Ventilar para secar | El lazo de humedad decidía con humedad relativa: en un día cálido y húmedo abría y metía 4 g/m³ de agua en vez de sacarlos. psychrometrics pasa a core |

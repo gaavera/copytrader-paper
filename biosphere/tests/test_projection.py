@@ -1,6 +1,6 @@
 """Elegir consignas: la rejilla que se enseña y el ajuste fino que la cola busca entre sus nodos."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -72,3 +72,38 @@ def test_the_fine_search_reports_how_it_got_there(crop: CropProfile, state) -> N
         "irrigation_depletion",
         "lighting_enabled",
     }
+
+
+def test_a_distant_harvest_gets_no_figure(crop: CropProfile, state) -> None:  # type: ignore[no-untyped-def]
+    """Más allá del techo de extrapolación no se publica cosecha, se publica el motivo.
+
+    Medido contra simular el plazo entero con el mismo modelo: a 60 días la extrapolación lineal se
+    equivoca del −64 % en una planta joven al +18 % en una hecha. El signo cambia porque el
+    crecimiento es sigmoide, y por eso no basta con avisar de que «extrapola»: un número con ese
+    error se lee como una predicción.
+    """
+    now, site, settings = START, SITE, ControlSettings()
+
+    near = projection.project(
+        state, 0.0, crop, site, settings, now, now + timedelta(days=projection.EXTRAPOLATION_DAYS - 1)
+    )
+    assert near.fresh_yield is not None
+    assert near.fresh_yield.median > 0
+    assert near.fresh_yield_note == ""
+
+    far = projection.project(
+        state, 0.0, crop, site, settings, now, now + timedelta(days=projection.EXTRAPOLATION_DAYS + 30)
+    )
+    assert far.fresh_yield is None, "a 44 días vista la extrapolación no significa nada"
+    assert "error medido" in far.fresh_yield_note
+    # Y el resto de la proyección sigue publicándose: lo que no vale es la extrapolación larga
+    assert far.daily_growth.median != 0
+    assert far.biomass
+
+
+def test_the_limitations_are_not_vague(crop: CropProfile, state) -> None:  # type: ignore[no-untyped-def]
+    """Decir «extrapola» no es declarar un límite: hay que decir cuánto se equivoca."""
+    result = projection.project(state, 0.0, crop, SITE, ControlSettings(), START, START + timedelta(days=10))
+    joined = " ".join(result.limitations)
+    assert "%" in joined, f"ninguna limitación lleva una cifra: {result.limitations}"
+    assert "no un pronóstico" in joined

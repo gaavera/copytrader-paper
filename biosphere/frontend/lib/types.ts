@@ -207,7 +207,8 @@ export interface Projection {
   fungal_risk: number;
   daily_growth: Band;
   harvest_on: string;
-  fresh_yield: Band;
+  fresh_yield: Band | null;
+  fresh_yield_note: string;
   limitations: string[];
 }
 

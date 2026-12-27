@@ -31,6 +31,7 @@ son propiedades que deben cumplirse por física, por matemáticas o por segurida
 | Formato de la interfaz | Un hueco de datos no se disfraza de medida: ni «— %», ni «−—», ni «Invalid Date»; el menos tipográfico se queda | `frontend/tests/format.test.ts` |
 | Errores de la API | Un error sin detalle no enseña «undefined», y la validación de FastAPI se lee como una frase | `frontend/tests/api.test.ts` |
 | Motivos de seguridad en pantalla | Se ven todos los límites aplicados, no solo el primero, y el formulario de siembra no admite lo que la API rechaza | `frontend/tests/screens.test.ts` |
+| Techo de la cosecha proyectada | Más allá de 14 días no se publica cifra sino el motivo con su error medido, y las limitaciones llevan números | `tests/test_projection.py` |
 | Aportación de las lámparas | Solo se descuenta si estaban encendidas de verdad, y la cifra sale de la potencia declarada en la ficha del equipo | `tests/test_automation.py` |
 | Pulso de ácido | El pulso cuenta lo que se dosificó y no lo que se pidió, así que un corte del supervisor no lo manda a descansar | `tests/test_automation.py` |
 | Ventilar para secar | No se abre cuando el aire de fuera tiene más vapor, y la decisión no parpadea cuando dentro y fuera se cruzan | `tests/test_automation.py` |
