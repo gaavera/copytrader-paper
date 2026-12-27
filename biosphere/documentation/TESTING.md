@@ -30,6 +30,7 @@ son propiedades que deben cumplirse por física, por matemáticas o por segurida
 | Rejilla y ajuste fino | La rejilla mueve la consigna que pesa, el ajuste fino la mejora y publica su historial | `tests/test_projection.py` |
 | Formato de la interfaz | Un hueco de datos no se disfraza de medida: ni «— %», ni «−—», ni «Invalid Date»; el menos tipográfico se queda | `frontend/tests/format.test.ts` |
 | Errores de la API | Un error sin detalle no enseña «undefined», y la validación de FastAPI se lee como una frase | `frontend/tests/api.test.ts` |
+| Orden peligrosa de extremo a extremo | Un operador pide calefacción a 36 °C: la orden se registra, el equipo no se mueve y el motivo llega a la base de datos | `tests/test_engine.py` |
 | Topes del supervisor | El ácido va atado al riego y con tope diario, el calor extremo fuerza ventilación, el viento la recorta, y un contexto incompleto no decide | `tests/test_automation.py` |
 | Pantallas en navegador | Las once se dibujan sin errores de consola, ninguna enseña un hueco disfrazado de valor, sin sesión no se ve nada y una respuesta lenta del sondeo no pisa a la posterior | `frontend/tests/screens.test.ts` |
 | Cámara de dosel | Recupera la cobertura conocida, avisa de saturación y desenfoque, se niega a dar área foliar con el dosel cerrado, y el alga que no detecta está declarada | `tests/test_vision.py` |

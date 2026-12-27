@@ -110,10 +110,13 @@ Entre unos y otros salieron siete defectos (D-42 y D-43), y un test que pasaba s
 sin tope ni atadura al riego. De la revisión científica pendiente quedan los demás lazos de control y
 la capa de proyección.
 
+**El camino de una orden peligrosa ya está probado entero** (D-45): se pide, se registra, el equipo
+no se mueve y el motivo llega a la base de datos.
+
 **Lo que las pruebas de pantalla no cubren todavía:** solo comprueban que cada pantalla se dibuja
 entera y sin huecos disfrazados. No tocan ningún formulario salvo el de acceso, así que **crear un
-ciclo, aprobar una orden o cambiar una consigna no tienen prueba de extremo a extremo**. Las órdenes
-sobre el invernadero son lo que más vigilancia merece, y es lo siguiente.
+ciclo o cambiar una consigna desde la interfaz** siguen sin prueba de navegador, y tampoco se ha
+comprobado en pantalla que el motivo de un rechazo se vea donde el operador lo tiene que leer.
 
 **Lo que está construido y no enganchado:** la vigilancia de sensores vive en un experimento que se
 ejecuta a mano. Engancharla al motor exige decidir antes qué se hace con una alarma, y eso toca al
@@ -157,6 +160,7 @@ mismo criterio los demás lazos de control y la capa de proyección.
 | 2026-12 | 5.4 Equipo | Agente de la placa con interbloqueos propios probado contra mosquitto; firmware ESP32 escrito y declarado sin probar; 300 tests |
 | 2026-12 | 6.1 Diseño | Bloques al azar, unidad experimental frente a submuestra y diferencia detectable con la t no central; 311 tests |
 | 2026-12 | Revisión de 5.2-5.4 | La parada llega al agente real, latido, reconexión, perro guardián por separado y rearme; 321 tests |
+| 2026-12 | Orden peligrosa probada entera | Calefacción pedida a 36 °C: registrada, no aplicada y con el motivo en la base de datos; comprobado puenteando el supervisor |
 | 2026-12 | Supervisor revisado | Tres huecos medidos y tapados: ácido sin tope ni atadura al riego, sin ventilación forzada con calor extremo, y el tope de riego acotado y medido |
 | 2026-12 | Pantallas en navegador | Las once pantallas probadas con Chromium contra la API real; un defecto de accesibilidad en el formulario de acceso y un test propio que no probaba nada |
 | 2026-12 | Tests del frontend | Primeras 23 pruebas de la interfaz, sin dependencias nuevas; seis defectos encontrados y corregidos, entre ellos una carrera del sondeo que dejaba datos viejos en pantalla |

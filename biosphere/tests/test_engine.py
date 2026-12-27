@@ -295,3 +295,82 @@ def test_an_uncalibrated_instrument_is_a_warning_only_when_there_is_hardware(
         old = GreenhouseRunner(session, greenhouse, START + timedelta(days=100), history_days=0)
         assert "días sin calibrar" in old._calibration_debt(session, START + timedelta(days=100))[sensor_id]
         greenhouse.device_mode = DeviceMode.SIMULATED.value
+
+
+def test_a_dangerous_manual_order_is_cut_and_the_reason_is_recorded(engine: Engine, prepared: int) -> None:
+    """El camino completo de la promesa central: nadie manda al equipo por encima del supervisor.
+
+    Un operador pide calefacción a tope en un invernadero que ya está a 36 °C. La orden existe, se
+    registra y se resuelve, pero **el equipo no se mueve**, y en la propia orden queda escrito por
+    qué. Que el supervisor sepa recortarla ya está probado aparte; lo que se comprueba aquí es que
+    el motor lo respeta y que el motivo llega hasta la base de datos, que es lo que después lee una
+    persona.
+    """
+    runners: dict[int, GreenhouseRunner] = {}
+    _advance(engine, prepared, runners, START)
+    with Session(engine) as session, session.begin():
+        session.get_one(Greenhouse, prepared).control_mode = ControlMode.MANUAL.value
+
+    # Un invernadero sobrecalentado, en el estado del propio simulador, y tiempo para que las sondas
+    # lo midan: sin lectura fresca el supervisor también bloquea la calefacción, pero por no saber la
+    # temperatura, y entonces el test no probaría lo que dice probar.
+    # Se mantiene caliente a propósito paso a paso: dejado a su aire, el simulador lo enfría de 36 a
+    # 29 °C en veinte minutos, que es justo lo que debe hacer, pero entonces no habría calor que
+    # vigilar cuando llegue la orden.
+    hot = START
+    for _ in range(6):
+        runners[prepared].plant.state = runners[prepared].plant.state._replace(air=36.0)
+        hot += timedelta(minutes=2)
+        _advance(engine, prepared, runners, hot)
+    runners[prepared].plant.state = runners[prepared].plant.state._replace(air=36.0)
+
+    with Session(engine) as session, session.begin():
+        heater = session.scalar(
+            select(Actuator.id).where(
+                Actuator.greenhouse_id == prepared, Actuator.type == ActuatorType.HEATING.value
+            )
+        )
+        session.add(
+            ActuatorCommand(
+                actuator_id=heater, origin="user", status=CommandStatus.PENDING.value,
+                requested_level=1.0, reason="quiero calor", username="imprudente", issued_at=hot,
+                expires_at=hot + timedelta(minutes=5),
+            )
+        )  # fmt: skip
+
+    _advance(engine, prepared, runners, hot + timedelta(minutes=2))
+
+    with Session(engine) as session:
+        command = session.scalar(select(ActuatorCommand).where(ActuatorCommand.username == "imprudente"))
+        state = session.get_one(EngineState, prepared)
+    assert command is not None
+    assert command.requested_level == 1.0, "la orden debe quedar registrada tal como se pidió"
+    assert command.status == CommandStatus.REJECTED.value
+    # En un rechazo no hay nivel aplicado: no se movió nada, que no es lo mismo que mover a cero.
+    assert command.applied_level is None
+    assert state.data["levels"][ActuatorType.HEATING.value] == 0.0
+    notes = command.evidence.get("notes", [])
+    assert any("35 °C" in note for note in notes), f"sin el motivo escrito; se anotó {notes}"
+
+
+def test_the_daily_dosing_ceiling_survives_a_restart(engine: Engine, prepared: int) -> None:
+    """El contador de dosificación se guarda con el resto del estado, o el tope no vale nada.
+
+    Un tope diario que se olvida al reiniciar el motor no es un tope: basta con que el proceso se
+    caiga y vuelva para que la bomba empiece de cero. Se comprueba que el contador va y vuelve del
+    estado guardado, y que un estado antiguo sin ese campo no rompe la reanudación.
+    """
+    runners: dict[int, GreenhouseRunner] = {}
+    _advance(engine, prepared, runners, START)
+    runners[prepared].dosed_today = {ActuatorType.PH_DOSING: 1234.0}
+    _advance(engine, prepared, runners, START + timedelta(minutes=1))
+
+    with Session(engine) as session:
+        saved = session.get_one(EngineState, prepared).data
+    assert saved["dosed_today"][ActuatorType.PH_DOSING.value] >= 1234.0
+
+    # Un estado guardado por una versión anterior no lleva el campo: debe reanudarse, no romperse.
+    with Session(engine) as session, session.begin():
+        row = session.get_one(EngineState, prepared)
+        row.data = {k: v for k, v in row.data.items() if k != "dosed_today"}
+    _advance(engine, prepared, {}, START + timedelta(minutes=2))

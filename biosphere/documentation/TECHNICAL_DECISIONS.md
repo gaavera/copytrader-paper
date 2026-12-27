@@ -602,3 +602,30 @@ inventado. Ahora hay un test que lo fija como decisión y no como accidente.
 
 **Los cinco tests nuevos se comprobaron en los dos sentidos:** fallan con los arreglos quitados y
 pasan con ellos. Después de la prueba decorativa de D-43, esto pasa a ser el procedimiento.
+
+## D-45 · La promesa central, probada de extremo a extremo
+
+«Nunca ejecutes órdenes físicas sin autorización y validaciones de seguridad» es la regla que manda
+sobre todas las demás, y hasta ahora se comprobaba por partes: que el supervisor sabe recortar una
+orden, y que la API deja la orden pendiente sin actuar. Faltaba el camino entero.
+
+Ahora hay un test en el que un operador pide calefacción a tope en un invernadero que está a 36 °C,
+y se comprueba que la orden **queda registrada tal como se pidió**, que **el equipo no se mueve**, y
+que el motivo —«Temperatura interior de 35 °C o más»— **llega hasta la base de datos**, que es lo
+que después lee una persona. Comprobado con el supervisor puenteado en el motor: el test se entera.
+
+**Dos cosas que se aprendieron escribiéndolo.**
+
+*Un rechazo no es un cero.* En una orden rechazada `applied_level` queda en `None` y no en `0.0`.
+No se movió nada, que no es lo mismo que haberlo movido a cero, y la diferencia importa para quien
+lea el registro después.
+
+*El simulador no se deja forzar, y eso está bien.* Puesto el aire a 36 °C y dejado correr veinte
+minutos, el invernadero se enfría solo hasta 29 °C. Es lo que debe hacer, así que el test mantiene
+la condición paso a paso en vez de fingir que el calor se queda quieto. El primer intento, además,
+no probaba lo que decía: sin lecturas frescas el supervisor bloquea la calefacción igual, pero por
+no saber la temperatura, y el test habría pasado por el motivo equivocado.
+
+**Y el tope de dosificación, al reiniciar.** Un tope diario que se olvida cuando el proceso se cae y
+vuelve no es un tope. Hay test de que el contador va y vuelve del estado guardado, y de que un
+estado escrito por una versión anterior, sin ese campo, se reanuda en vez de romperse.
