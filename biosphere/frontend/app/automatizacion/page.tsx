@@ -119,11 +119,15 @@ export default function Automation() {
             <Row key={actuator.id} muted={!actuator.enabled}>
               <Cell align="left">
                 {actuator.label}
-                {actuator.notes.length > 0 ? (
-                  <span className="ml-2">
-                    <Badge tone="amber">{actuator.notes[0]}</Badge>
+                {/* Todas las notas, no solo la primera. El supervisor encadena límites y el que
+                    manda suele ser el último: con 45 °C y una racha de 18 m/s apunta «ventilación
+                    forzada» y «viento superior a 15 m/s», y enseñando solo la primera el operador
+                    lee que la ventilación está forzada mientras ve la ventana al 10 %. */}
+                {actuator.notes.map((note) => (
+                  <span key={note} className="ml-2">
+                    <Badge tone="amber">{note}</Badge>
                   </span>
-                ) : null}
+                ))}
                 {!actuator.enabled ? <span className="ml-2 text-micro">desactivado</span> : null}
               </Cell>
               <Cell align="left" className="text-muted">

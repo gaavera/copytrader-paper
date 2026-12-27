@@ -34,7 +34,11 @@ export default function Crops() {
   const [slug, setSlug] = useState<string>("");
   const profileSlug = slug || snapshot.data?.cycle.slug || "";
   const profile = useResource<CropProfile>(profileSlug ? `/crops/${profileSlug}` : null, 0);
+  // El mismo rango que valida la API. Comprobarlo aquí no sustituye a la validación del servidor:
+  // la evita, que no es lo mismo. Sin esto el usuario recibía el mensaje de Pydantic, en inglés y
+  // con el nombre interno del campo, en una aplicación que está entera en español.
   const [density, setDensity] = useState(2.5);
+  const densityValid = Number.isFinite(density) && density > 0 && density <= 60;
   const [harvest, setHarvest] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -129,14 +133,19 @@ export default function Crops() {
                   <span className="label">Plantas por m²</span>
                   <input
                     className="field mt-1 w-28"
+                    name="plants_per_m2"
                     inputMode="decimal"
+                    aria-invalid={!densityValid}
                     value={density}
                     onChange={(event) => setDensity(Number(event.target.value.replace(",", ".")) || 0)}
                   />
+                  {!densityValid ? (
+                    <span className="mt-1 block text-micro text-muted">Entre 0 y 60 plantas por m²</span>
+                  ) : null}
                 </label>
                 <Button
                   variant="primary"
-                  disabled={busy || !profileSlug}
+                  disabled={busy || !profileSlug || !densityValid}
                   onClick={() =>
                     void run(() =>
                       api.post(`${cyclesPath}`, { crop: profileSlug, plants_per_m2: density }),

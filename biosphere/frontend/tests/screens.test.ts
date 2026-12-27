@@ -165,3 +165,83 @@ describe("sondeo", () => {
     await page.close();
   });
 });
+
+describe("límites de seguridad en pantalla", () => {
+  it("se ven todos los motivos, no solo el primero", async () => {
+    /*
+     * El supervisor encadena límites, y el que manda suele ser el último. Con 45 °C y una racha de
+     * 18 m/s apunta dos cosas: «ventilación forzada» y «viento superior a 15 m/s», y la ventana
+     * acaba al 10 %. Enseñando solo el primero, el operador lee que la ventilación está forzada
+     * mientras ve la ventana casi cerrada, y lo que explica la contradicción es justo el motivo que
+     * no se ve.
+     *
+     * Los motivos se inyectan en la respuesta en vez de provocarlos en el simulador: lo que se
+     * comprueba es que la interfaz no esconde lo que la API sí le da.
+     */
+    const page = await signedIn();
+    const reasons = ["Ventilación forzada: 40 °C o más", "Viento superior a 15 m/s"];
+    await page.route("**/api/v1/greenhouses/*/snapshot", async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as {
+        actuators: { type: string; notes: string[]; level: number }[];
+      };
+      const window = body.actuators.find((each) => each.type === "window") ?? body.actuators[0];
+      window.notes = reasons;
+      window.level = 0.1;
+      await route.fulfill({ response, body: JSON.stringify(body) });
+    });
+
+    await page.goto(`${BASE}/automatizacion`, { waitUntil: "networkidle" });
+    await page.waitForTimeout(1500);
+    const text = await page.locator("body").innerText();
+    for (const reason of reasons) {
+      assert.ok(text.includes(reason), `falta el motivo «${reason}» en la pantalla`);
+    }
+    await page.close();
+  });
+});
+
+describe("formulario de ciclo", () => {
+  it("una densidad fuera de rango no se puede ni enviar", async () => {
+    /*
+     * La API valida el rango y contesta 422, pero su mensaje viene en inglés y con el nombre interno
+     * del campo, en una aplicación que está entera en español. Comprobarlo también en el cliente no
+     * sustituye a la validación del servidor: la evita.
+     */
+    const page = await signedIn();
+    await page.goto(`${BASE}/cultivos`, { waitUntil: "networkidle" });
+    const density = page.getByLabel("Plantas por m²");
+    if ((await density.count()) === 0) {
+      // Hay un ciclo abierto: el formulario de siembra no se enseña. Se cierra para poder probarlo.
+      const close = page.getByRole("button", { name: /Cerrar ciclo/i });
+      assert.ok(await close.count(), "ni formulario de siembra ni ciclo que cerrar");
+      await close.click();
+      await page.waitForTimeout(1500);
+    }
+    const start = page.getByRole("button", { name: /Iniciar ciclo/i });
+    await page.getByLabel("Plantas por m²").fill("0");
+    await page.waitForTimeout(300);
+    assert.equal(await start.isDisabled(), true, "con 0 plantas por m² el botón debe estar inerte");
+    await page.getByLabel("Plantas por m²").fill("99");
+    await page.waitForTimeout(300);
+    assert.equal(await start.isDisabled(), true, "99 plantas por m² está fuera del rango que admite la API");
+    await page.getByLabel("Plantas por m²").fill("2,5");
+    await page.waitForTimeout(300);
+    assert.equal(await start.isDisabled(), false, "2,5 es un valor válido y debería dejar sembrar");
+    await page.close();
+  });
+
+  it("sembrar y cerrar un ciclo se ve en la pantalla", async () => {
+    const page = await signedIn();
+    await page.goto(`${BASE}/cultivos`, { waitUntil: "networkidle" });
+    if ((await page.getByRole("button", { name: /Cerrar ciclo/i }).count()) === 0) {
+      await page.getByLabel("Plantas por m²").fill("2,5");
+      await page.getByRole("button", { name: /Iniciar ciclo/i }).click();
+      await page.waitForTimeout(2000);
+    }
+    const text = await page.locator("body").innerText();
+    assert.ok(/d[ií]a\s*\d|Cerrar ciclo/i.test(text), `no se ve ciclo activo. Se lee: ${text.slice(0, 300)}`);
+    assert.ok(!text.includes("plants_per_m2"), "el nombre interno del campo no es para el usuario");
+    await page.close();
+  });
+});
