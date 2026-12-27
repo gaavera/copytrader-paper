@@ -115,6 +115,8 @@ class GreenhouseRunner:
         self.logged = dict.fromkeys(ActuatorType, 0.0)
         self.notes: dict[ActuatorType, tuple[str, ...]] = {}
         self.irrigated_today, self.day = 0.0, date.min
+        #: Segundos de bomba de cada dosificador en el día local, para el tope diario del supervisor.
+        self.dosed_today: dict[ActuatorType, float] = {}
         self.fungal = 0.0
 
         saved = session.get(EngineState, greenhouse.id)
@@ -135,6 +137,9 @@ class GreenhouseRunner:
             self.manual = {ActuatorType(k): v for k, v in data["manual"].items()}
             self.logged = dict(self.levels)
             self.fungal, self.irrigated_today = data["fungal"], data["irrigated_today"]
+            # Los contadores de dosificación llegaron después que este estado guardado: si el motor
+            # se reanuda desde uno antiguo, el día empieza a cero en vez de romperse.
+            self.dosed_today = {ActuatorType(k): v for k, v in (data.get("dosed_today") or {}).items()}
             self.day = date.fromisoformat(data["day"])
             light = data["light"]
         else:
@@ -252,7 +257,11 @@ class GreenhouseRunner:
         values = self._fresh_values(now, CATCH_UP_SAMPLING if catching_up else 0.0)
         if self.day != local.date():
             self.day, self.irrigated_today = local.date(), 0.0
+            self.dosed_today = {}
         self.irrigated_today += self.fluxes.irrigation * dt
+        for dosing in (ActuatorType.NUTRIENT_DOSING, ActuatorType.PH_DOSING):
+            if self.levels[dosing] > 0:
+                self.dosed_today[dosing] = self.dosed_today.get(dosing, 0.0) + dt
         self._account(now, dt)
         self.fungal = advance_fungal_index(
             self.fungal, truth[Variable.AIR_TEMPERATURE], truth[Variable.RELATIVE_HUMIDITY], dt
@@ -274,6 +283,7 @@ class GreenhouseRunner:
             dict(self.levels),
             {k: (now - t).total_seconds() for k, t in self.since.items()},
             self.irrigated_today,
+            dict(self.dosed_today),
             frozenset(k for k, a in self.actuators.items() if not a.enabled),
         )
         # El controlador se evalúa siempre: en manual y asistido mantiene al día su estado interno
@@ -678,6 +688,7 @@ class GreenhouseRunner:
             "notes": {k.value: list(v) for k, v in self.notes.items()},
             "fungal": self.fungal,
             "irrigated_today": self.irrigated_today,
+            "dosed_today": {k.value: v for k, v in self.dosed_today.items()},
             "day": self.day.isoformat(),
             "light": self.controller.light_integral,
         }

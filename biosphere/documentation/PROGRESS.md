@@ -106,6 +106,10 @@ o resultado en la cola y ninguna pantalla: la cola de trabajos (6.3), la vigilan
 con `npm run test:e2e`, que necesitan la aplicación levantada y usan el Chromium de la máquina.
 Entre unos y otros salieron siete defectos (D-42 y D-43), y un test que pasaba sin probar nada.
 
+**El supervisor de seguridad ya está revisado** (D-44): tenía tres huecos, el peor una bomba de ácido
+sin tope ni atadura al riego. De la revisión científica pendiente quedan los demás lazos de control y
+la capa de proyección.
+
 **Lo que las pruebas de pantalla no cubren todavía:** solo comprueban que cada pantalla se dibuja
 entera y sin huecos disfrazados. No tocan ningún formulario salvo el de acceso, así que **crear un
 ciclo, aprobar una orden o cambiar una consigna no tienen prueba de extremo a extremo**. Las órdenes
@@ -125,9 +129,9 @@ compilar ni probar en una placa, y el modo `hardware` sigue bloqueado a propósi
 elige pasarela ni manda latido: usa siempre la simulada. El frontend todavía no muestra el estado de
 calibración ni permite registrar una.
 
-**Revisión científica pendiente.** D-32 cubrió los cuatro modelos de proceso y D-33 el lazo de
-calefacción. Quedan por revisar con el mismo criterio los demás lazos de control, el supervisor de
-seguridad y la capa de proyección.
+**Revisión científica pendiente.** D-32 cubrió los cuatro modelos de proceso, D-33 el lazo de
+calefacción y D-44 el supervisor de seguridad, donde salieron tres huecos. Quedan por revisar con el
+mismo criterio los demás lazos de control y la capa de proyección.
 
 ## 6. Registro de avance
 
@@ -153,6 +157,7 @@ seguridad y la capa de proyección.
 | 2026-12 | 5.4 Equipo | Agente de la placa con interbloqueos propios probado contra mosquitto; firmware ESP32 escrito y declarado sin probar; 300 tests |
 | 2026-12 | 6.1 Diseño | Bloques al azar, unidad experimental frente a submuestra y diferencia detectable con la t no central; 311 tests |
 | 2026-12 | Revisión de 5.2-5.4 | La parada llega al agente real, latido, reconexión, perro guardián por separado y rearme; 321 tests |
+| 2026-12 | Supervisor revisado | Tres huecos medidos y tapados: ácido sin tope ni atadura al riego, sin ventilación forzada con calor extremo, y el tope de riego acotado y medido |
 | 2026-12 | Pantallas en navegador | Las once pantallas probadas con Chromium contra la API real; un defecto de accesibilidad en el formulario de acceso y un test propio que no probaba nada |
 | 2026-12 | Tests del frontend | Primeras 23 pruebas de la interfaz, sin dependencias nuevas; seis defectos encontrados y corregidos, entre ellos una carrera del sondeo que dejaba datos viejos en pantalla |
 | 2026-12 | 7.6 Cámara de dosel | Cadena de medida de píxeles a área foliar, con la incertidumbre sacada del umbral arbitrario y un techo duro al 94 % de cobertura; sin cámara, no entra en la aplicación |

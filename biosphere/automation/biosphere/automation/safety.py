@@ -1,7 +1,7 @@
 """Supervisor de seguridad: última palabra sobre cualquier orden, venga de quien venga."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from biosphere.automation.controller import Outside, Values
 from biosphere.automation.settings import Setpoints
@@ -12,6 +12,21 @@ from biosphere.core.variables import Variable as V
 MAX_DAILY_IRRIGATION = 14.0  # L/m²
 #: Segundos mínimos entre arranque y parada, para no dañar el equipo.
 MIN_DWELL: dict[A, float] = {A.COOLING: 180, A.LIGHTING: 600}
+#: Tope diario de dosificación, en segundos de bomba. **No es un número nuevo**: es el tiempo que
+#: tarda el riego en gastar su propio tope diario al caudal nominal de goteo, 14 L/m² a 6 L/m²h, o
+#: sea 2 h 20 min. Como el ácido y los nutrientes solo se dosifican mientras se riega, ese es el
+#: tiempo máximo que el sistema puede estar dosificando en un día si todo funciona.
+#:
+#: Se cuenta en tiempo de bomba y no en litros a propósito: la ficha de los dosificadores declara su
+#: potencia eléctrica, no su caudal, y poner un caudal aquí sería inventárselo.
+MAX_DAILY_DOSING = 8400.0  # s
+#: Temperatura a la que se fuerza una apertura mínima aunque nadie la haya pedido. Por encima de 40
+#: °C un cultivo se pierde en horas, y el supervisor ya fuerza ventilación cuando no sabe la
+#: temperatura: negarse a hacerlo cuando sí la sabe y es extrema era la incoherencia, no lo otro.
+CRITICAL_TEMPERATURE = 40.0  # °C
+#: Apertura que se fuerza en ese caso. Los límites de viento se aplican después y la recortan: una
+#: racha fuerte con la ventana abierta rompe la estructura, y eso también es una pérdida.
+CRITICAL_VENT = 0.3
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,6 +37,10 @@ class SafetyContext:
     current: Mapping[A, float]
     seconds_in_state: Mapping[A, float]
     irrigated_today: float  # L/m²
+    #: Segundos que cada bomba de dosificación lleva funcionando hoy. Lo que no aparezca cuenta como
+    #: cero: un contador que falta no debe bloquear el riego, pero tampoco autoriza a dosificar sin
+    #: cuenta, porque el tope se comprueba igual sobre el valor que haya.
+    dosed_today: Mapping[A, float] = field(default_factory=dict)
     disabled: frozenset[A] = frozenset()
 
 
@@ -63,6 +82,9 @@ def supervise(desired: Mapping[A, float], ctx: SafetyContext) -> dict[A, Verdict
             cap(A.HEATING, 0, "Temperatura interior de 35 °C o más")
         if t <= 8:
             cap(A.COOLING, 0, "Temperatura interior de 8 °C o menos")
+        if t >= CRITICAL_TEMPERATURE and levels[A.WINDOW] < CRITICAL_VENT:
+            levels[A.WINDOW] = CRITICAL_VENT
+            notes[A.WINDOW].append(f"Ventilación forzada: {CRITICAL_TEMPERATURE:.0f} °C o más")
     if levels[A.HEATING] > 0:
         cap(A.COOLING, 0, "Incompatible con la calefacción encendida")
         cap(A.WINDOW, 0.3, "Apertura limitada al 30 % con calefacción")
@@ -87,14 +109,23 @@ def supervise(desired: Mapping[A, float], ctx: SafetyContext) -> dict[A, Verdict
 
     # Dosificación
     ec, ph = v[V.EC], v[V.PH]
+    # Las dos bombas quedan atadas al riego. El ácido antes no lo estaba, y sin circulación se
+    # dosifica a ciegas: lo que mide el sensor no es lo que hay donde cae el ácido.
     if levels[A.IRRIGATION] == 0:
-        cap(A.NUTRIENT_DOSING, 0, "Solo se dosifica mientras se riega")
+        for kind in (A.NUTRIENT_DOSING, A.PH_DOSING):
+            cap(kind, 0, "Solo se dosifica mientras se riega")
     if ec is None or ec > 1.25 * sp.ec[1]:
         cap(A.NUTRIENT_DOSING, 0, "EC demasiado alta o sin lectura fiable")
     if ph is None or ph < sp.ph[0]:
         cap(A.PH_DOSING, 0, "pH por debajo del rango o sin lectura fiable")
     if levels[A.NUTRIENT_DOSING] > 0:
         cap(A.PH_DOSING, 0, "Ácido y nutrientes no se dosifican a la vez")
+    # Y las dos llevan tope diario, como el riego. Sin él, un sensor averiado en un valor alto pero
+    # creíble —un pH de 8,5 en agua dura no llama la atención— deja la bomba de ácido trabajando sin
+    # fin, y el supervisor no tiene forma de enterarse mirando solo la lectura.
+    for kind in (A.NUTRIENT_DOSING, A.PH_DOSING):
+        if ctx.dosed_today.get(kind, 0.0) >= MAX_DAILY_DOSING:
+            cap(kind, 0, f"Máximo diario de dosificación: {MAX_DAILY_DOSING / 60:.0f} min de bomba")
 
     for kind in ctx.disabled:
         cap(kind, 0, "Equipo desactivado")

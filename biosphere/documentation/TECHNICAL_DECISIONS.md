@@ -560,3 +560,45 @@ por el motivo que dice vigilar.
 encuentra por la vía de CommonJS y no por la de módulos. Los tests de lógica (`npm test`) no
 necesitan nada y corren siempre; los de pantalla (`npm run test:e2e`) necesitan la aplicación
 levantada, y si no responde lo dicen en vez de fingir que pasan.
+
+## D-44 · Tres huecos del supervisor de seguridad, medidos antes de taparlos
+
+El supervisor es la última palabra sobre cualquier orden y estaba en la lista de pendientes de
+revisar. Revisándolo con las reglas del proyecto en la mano —ninguna orden peligrosa sin
+validaciones, límites e interbloqueos— salieron tres cosas, de muy distinta gravedad.
+
+**1. La bomba de ácido no tenía ni tope ni atadura, y la de nutrientes sí.** Medido: con un pH leído
+de 8,5 el supervisor autorizaba dosificar ácido a tope, **también con el riego parado**. Los
+nutrientes llevaban desde el principio la regla «solo se dosifica mientras se riega», que además les
+daba de rebote el tope diario del riego; el ácido no tenía ninguna de las dos.
+
+Importa porque un pH de 8,5 en agua dura no llama la atención: mirando solo la lectura, el supervisor
+no puede distinguir una sonda atascada de un agua que de verdad hay que corregir. Lo que sí puede es
+contar cuánto lleva dosificando. Ahora las dos bombas van atadas al riego —sin circulación se
+dosifica a ciegas, porque lo que mide la sonda no es lo que hay donde cae el ácido— y las dos llevan
+tope diario.
+
+**El tope no es un número nuevo.** Son los 8.400 s que tarda el riego en gastar su propio tope de
+14 L/m² al caudal nominal de goteo: como solo se dosifica regando, ese es el tiempo máximo que el
+sistema puede estar dosificando en un día si todo funciona. Se cuenta en tiempo de bomba y no en
+litros a propósito: la ficha de los dosificadores declara su potencia eléctrica, no su caudal, y
+poner un caudal aquí sería inventárselo.
+
+**2. No se forzaba ventilación con calor extremo, y sí sin lectura.** El supervisor abría al 20 %
+cuando no sabía la temperatura, y con 45 °C medidos y la ventana cerrada no hacía nada. La
+justificación de diseño sería que el supervisor limita y no manda, pero ya mandaba en un caso: la
+incoherencia era esa, no lo otro. Por encima de 40 °C se fuerza un 30 % de apertura. Los límites de
+viento se aplican después y lo recortan al 10 % con rachas de más de 15 m/s, porque una racha fuerte
+con la ventana abierta rompe la estructura y eso también es una pérdida; está comprobado con un test.
+
+**3. El tope diario de riego solo impide empezar, no recorta lo que está en curso.** Medido antes de
+tocar nada: con el paso de 60 s del motor y el caudal nominal, el exceso máximo es **0,1 L/m², el
+0,7 % del tope**. No merece arreglo, merece quedar medido y con test, para que no crezca sin que
+nadie se entere si algún día cambia el paso del motor.
+
+**Y algo que estaba bien y se queda.** Si al contexto le falta el estado actual de un actuador, el
+supervisor levanta `KeyError` en vez de suponer que está parado. Suponerlo sería decidir con un dato
+inventado. Ahora hay un test que lo fija como decisión y no como accidente.
+
+**Los cinco tests nuevos se comprobaron en los dos sentidos:** fallan con los arreglos quitados y
+pasan con ellos. Después de la prueba decorativa de D-43, esto pasa a ser el procedimiento.

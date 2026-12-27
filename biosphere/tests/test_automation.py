@@ -5,7 +5,13 @@ from datetime import UTC, datetime
 import pytest
 from biosphere.automation.advice import Recommendation, recommend
 from biosphere.automation.controller import Controller, Outside
-from biosphere.automation.safety import MAX_DAILY_IRRIGATION, SafetyContext, supervise
+from biosphere.automation.safety import (
+    CRITICAL_VENT,
+    MAX_DAILY_DOSING,
+    MAX_DAILY_IRRIGATION,
+    SafetyContext,
+    supervise,
+)
 from biosphere.automation.settings import ControlSettings, Setpoints
 from biosphere.core.actuators import ActuatorType as A
 from biosphere.core.crops import CropProfile
@@ -287,3 +293,86 @@ def test_la_integral_del_pi_se_descarga(setpoints: Setpoints) -> None:
     at_target = {v: None for v in V} | {V.AIR_TEMPERATURE: setpoints.heating_night, V.PAR: 0.0}
     decision = controller.decide(datetime(2026, 1, 10, 3, tzinfo=UTC), at_target, outside, levels, 60.0)
     assert decision[A.HEATING].level < 0.2
+
+
+def test_acid_is_only_dosed_while_irrigating(setpoints: Setpoints) -> None:
+    """El ácido va atado al riego, como los nutrientes.
+
+    Sin circulación se dosifica a ciegas: lo que mide la sonda no es lo que hay donde cae el ácido.
+    Los nutrientes ya estaban atados; el ácido no, y ese era el hueco.
+    """
+    context = _context(setpoints, _values(PH=8.5))
+    assert supervise({A.PH_DOSING: 1.0, A.IRRIGATION: 0.0}, context)[A.PH_DOSING].level == 0
+    assert supervise({A.PH_DOSING: 1.0, A.IRRIGATION: 1.0}, context)[A.PH_DOSING].level == 1
+
+
+@pytest.mark.parametrize("pump", [A.PH_DOSING, A.NUTRIENT_DOSING])
+def test_dosing_has_a_daily_ceiling_like_irrigation(setpoints: Setpoints, pump: A) -> None:
+    """Un sensor averiado en un valor alto pero creíble no puede dejar una bomba trabajando sin fin.
+
+    Un pH de 8,5 en agua dura no llama la atención, y mirando solo la lectura el supervisor no tiene
+    forma de distinguir una sonda atascada de un agua que de verdad hay que corregir. Lo que sí puede
+    es contar cuánto lleva dosificando.
+    """
+    values = _values(PH=8.5)
+    fresh = _context(setpoints, values, dosed_today={pump: MAX_DAILY_DOSING - 60})
+    spent = _context(setpoints, values, dosed_today={pump: MAX_DAILY_DOSING})
+    order = {pump: 1.0, A.IRRIGATION: 1.0}
+    assert supervise(order, fresh)[pump].level == 1
+    verdict = supervise(order, spent)[pump]
+    assert verdict.level == 0
+    assert any("Máximo diario de dosificación" in note for note in verdict.notes)
+
+
+def test_a_missing_dosing_counter_does_not_authorise_dosing(setpoints: Setpoints) -> None:
+    """Sin contador no se supone nada: se comprueba el tope sobre lo que haya, que es cero."""
+    context = _context(setpoints, _values(PH=8.5), dosed_today={})
+    assert supervise({A.PH_DOSING: 1.0, A.IRRIGATION: 1.0}, context)[A.PH_DOSING].level == 1
+
+
+def test_extreme_heat_forces_a_minimum_opening(setpoints: Setpoints) -> None:
+    """Lo que el supervisor ya hacía sin lectura y no hacía con una lectura extrema.
+
+    Por encima de 40 °C el cultivo se pierde en horas. Negarse a abrir sabiendo la temperatura,
+    cuando se abre justamente por no saberla, era la incoherencia.
+    """
+    warm = _context(setpoints, _values(AIR_TEMPERATURE=35.0))
+    assert supervise({A.WINDOW: 0.0}, warm)[A.WINDOW].level == 0
+    verdict = supervise({A.WINDOW: 0.0}, _context(setpoints, _values(AIR_TEMPERATURE=45.0)))[A.WINDOW]
+    assert verdict.level == pytest.approx(CRITICAL_VENT)
+    assert any("Ventilación forzada" in note for note in verdict.notes)
+
+
+def test_wind_still_wins_over_the_forced_opening(setpoints: Setpoints) -> None:
+    """Una racha fuerte con la ventana abierta rompe la estructura, y eso también es una pérdida."""
+    gale = Outside(temperature=30.0, humidity=40.0, radiation=800.0, wind=18.0)
+    verdict = supervise({A.WINDOW: 0.0}, _context(setpoints, _values(AIR_TEMPERATURE=45.0), outside=gale))[
+        A.WINDOW
+    ]
+    assert verdict.level == pytest.approx(0.1)
+    assert any("Viento" in note for note in verdict.notes)
+
+
+def test_the_daily_irrigation_ceiling_only_stops_the_next_order(setpoints: Setpoints) -> None:
+    """El tope no recorta el riego en curso: impide empezar otro. Lo que se pasa está acotado.
+
+    Queda medido para que no crezca sin que nadie se entere: con el paso de 60 s del motor y el
+    caudal nominal de goteo, el exceso máximo es 0,1 L/m², el 0,7 % del tope.
+    """
+    almost = _context(setpoints, _values(), irrigated_today=MAX_DAILY_IRRIGATION - 0.1)
+    assert supervise({A.IRRIGATION: 1.0}, almost)[A.IRRIGATION].level == 1
+    spent = _context(setpoints, _values(), irrigated_today=MAX_DAILY_IRRIGATION)
+    assert supervise({A.IRRIGATION: 1.0}, spent)[A.IRRIGATION].level == 0
+    overshoot = (6.0 / 3600) * 60
+    assert overshoot / MAX_DAILY_IRRIGATION < 0.01
+
+
+def test_an_incomplete_context_refuses_to_decide(setpoints: Setpoints) -> None:
+    """Mejor romper que inventar el estado de un equipo.
+
+    Si al contexto le falta el estado actual de un actuador, el supervisor no puede saber si está
+    conmutando ni respetar su tiempo mínimo entre arranques. Suponer que está parado sería decidir
+    con un dato inventado, así que levanta la excepción y que la trate quien le llamó.
+    """
+    with pytest.raises(KeyError):
+        supervise({A.HEATING: 1.0}, _context(setpoints, _values(), current={A.HEATING: 0.0}))
